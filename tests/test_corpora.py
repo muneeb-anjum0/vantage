@@ -223,3 +223,20 @@ def test_live_providers_use_identical_semantic_query(monkeypatch):
     topic = 'triceps brachii resistance training'
     research.augment(topic)
     assert set(seen) == {(provider, topic, 4) for provider in (europe_pmc, openalex)}
+
+
+def test_research_candidates_below_extra_similarity_floor_get_reviewed(monkeypatch):
+    study = dict(id=1, source='europe_pmc', title='Effects of creatine supplementation',
+                 body='The trial compared three doses.', similarity=0.46, entities=[])
+    monkeypatch.setattr(retrieval, 'candidates', lambda *args, **kwargs: [study])
+    monkeypatch.setattr(retrieval, 'scores', lambda *args: ((-1.0,), False))
+
+    def review(topic, papers):
+        assert topic == 'creatine dosage'
+        assert papers == [study]
+        return papers
+
+    monkeypatch.setattr(retrieval, 'review', review)
+    articles, stats = retrieval.retrieve(None, lambda _: [], 'creatine dosage', domain='research')
+    assert [article['id'] for article in articles] == [1]
+    assert stats['eligible_count'] == 1

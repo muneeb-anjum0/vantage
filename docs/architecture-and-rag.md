@@ -35,7 +35,7 @@ error. Out of scope requests stop before retrieval.
 
 The API embeds the planned phrase with `BAAI/bge-base-en-v1.5` and searches
 only the selected corpus using HNSW cosine distance. The worker scores all
-12 candidates with `BAAI/bge-reranker-base`. For sparse results and scientific
+30 candidates with `BAAI/bge-reranker-base`. For sparse results and scientific
 studies, Qwen reviews the shortlist for topical relevance before perspective
 filtering. No entity or literal word match can bypass scoring.
 
@@ -52,9 +52,11 @@ reranker computations in process.
 ## Models and trade-offs
 
 Instant Brief organizes retrieved passages deterministically. AI Summary adds
-local Qwen generation and streams structured sections with source attributions.
-The worker converts cited prose into structured sections and binds source
-IDs to retrieved URLs. It also accepts older JSON responses. An abstract often omits study design details or participant demographics.
+local Qwen generation. The model receives the original question alongside the
+resolved search topic and writes an executive lead with question-specific
+sections. The worker checks those passages and binds citations to retrieved
+URLs before streaming them. Saved briefings using the older format still open
+in History. An abstract often omits study design details or participant demographics.
 Generated claims still need checking against the papers or reporting.
 
 BGE, FinBERT, BERT NER, and BGE reranking use FP16 on CUDA. The worker loads

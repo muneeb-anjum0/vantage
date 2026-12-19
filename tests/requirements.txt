@@ -6,3 +6,5 @@ psycopg[binary,pool]==3.2.6
 feedparser==6.0.11
 beautifulsoup4==4.13.3
 PyYAML==6.0.2
+
+lm-format-enforcer==0.11.3

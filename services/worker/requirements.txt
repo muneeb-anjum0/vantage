@@ -5,3 +5,4 @@ pgvector==0.3.6
 redis==5.2.1
 nvidia-ml-py==12.570.86
 numpy==1.26.4
+lm-format-enforcer==0.11.3

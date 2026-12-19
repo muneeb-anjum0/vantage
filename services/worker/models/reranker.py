@@ -64,7 +64,7 @@ def score(query, passages):
         with torch.inference_mode():
             values = MODEL.predict(
                 [(query, passage) for passage in passages],
-                batch_size=min(12, len(passages)),
+                batch_size=min(32 if MODEL_DEVICE.startswith("cuda") else 12, len(passages)),
                 show_progress_bar=False,
                 convert_to_numpy=True,
                 activation_fct=torch.nn.Identity(),

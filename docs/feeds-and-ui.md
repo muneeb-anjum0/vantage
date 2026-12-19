@@ -29,17 +29,19 @@ The browser checks server status every 30 seconds. Refresh requests an immediate
 scrape for the selected domain, then polls the job until newly collected
 documents become searchable. Feed outages are reported in the refresh status.
 
-The composer offers Instant Brief and AI Summary. In News, the perspectives
-menu filters the relevant result set by sentiment. The compact Coverage Tone
-pill expands to show counts. In Research, Evidence Consensus reflects shared
-findings found in the retrieved excerpts. Source links open original documents.
+The command bar offers Instant and AI Brief. News also has a perspective
+selector for sentiment. Each answer opens as a dossier with a query banner,
+an executive lead, and a grid of sections chosen for the question. Its tone
+or consensus meter describes the retrieved evidence. The source ledger
+links directly to the documents. Follow-up questions add dossiers to the
+same timeline, which links back to earlier turns.
 The History overlay opens with Ctrl+K or Cmd+K. It searches, pins, renames, deletes,
 and restores conversations in PostgreSQL. Existing saved responses are displayed
 through a restricted set of elements and safe source URLs.
 
 The Razer GTX 1060 menu shows hardware telemetry and opens the live trends panel.
-The landing page, composer, response typography, and controls use the same
-theme tokens. Semantic sentiment colors remain stable across both domains.
+Silkscreen and Pixelify Sans set the labels and headings. JetBrains Mono is
+used for reading. The three Google Fonts are served with the build. Semantic sentiment colors remain stable across both domains.
 
 Qwen rewrites casual questions into a search phrase while the original
 question stays visible. Source links show publisher names, even when

@@ -53,11 +53,12 @@ def test_framing_ring_exact_proportions_and_outlet_counts():
     assert next(o for o in result['outlets'] if o['source']=='dawn')['counts']['negative']==2
 
 
-def test_prompt_includes_top_five_passages_for_a_unified_overview():
+def test_prompt_includes_top_five_passages_for_an_adaptive_dossier():
     from services.worker.pipeline.prompting import messages
     rows=[{'id':i,'source_name':f'Outlet {i}','source':f'outlet_{i}','title':f'Story {i}','url':f'https://example.com/{i}','summary':'Evidence','region':'Pakistan','sentiment_label':'neutral'} for i in range(10)]
     prompt=messages('Compare reporting',rows)
-    assert 'Write a concise executive briefing' in prompt[0]['content']
+    assert 'one short factual sentence per body' in prompt[0]['content']
+    assert 'question-specific section headings' in prompt[0]['content']
     assert 'OPTIONAL AGREEMENT HINTS' in prompt[1]['content']
     assert '[S5] Source: Outlet 4' in prompt[1]['content']
     assert all(row['url'] in prompt[1]['content'] for row in rows[:5])

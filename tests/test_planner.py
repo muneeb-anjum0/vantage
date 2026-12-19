@@ -103,3 +103,36 @@ def test_truncated_depth_keeps_only_complete_overview():
     from services.worker.pipeline.schema import normalize_output
     result = normalize_output('{"overview":"The trial ended [S1].","in_depth":[{"heading":"Trial')
     assert result == {'overview': 'The trial ended [S1].', 'in_depth': []}
+
+
+def test_domain_hint_survives_missing_alternate_documents(monkeypatch):
+    monkeypatch.setattr(search, 'plan', lambda q: (
+        Plan(intent='search', preferred_domain='news', entities=['Elon Musk'],
+             semantic_query='Elon Musk recent news'), 'qwen', 50))
+    monkeypatch.setattr(search.search_cache, 'get', lambda *a: None)
+
+    def retrieve(*args):
+        assert args[-1] == 'news'
+        return [], {'eligible_count': 0}
+
+    monkeypatch.setattr(search, 'retrieve', retrieve)
+    result = TestClient(app).get('/search', params={
+        'q': 'latest news about Elon Musk', 'domain': 'research',
+    }).json()
+    assert result['suggested_domain'] == 'news'
+    assert result['suggested_count'] == 0
+    assert result['articles'] == []
+
+
+def test_empty_active_corpus_can_suggest_other_domain(monkeypatch):
+    monkeypatch.setattr(search, 'plan', lambda q: (
+        Plan(intent='search', preferred_domain='news', entities=[],
+             semantic_query='exercise recovery'), 'qwen', 50))
+    monkeypatch.setattr(search.search_cache, 'get', lambda *a: None)
+    monkeypatch.setattr(search.search_cache, 'put', lambda *a: None)
+    monkeypatch.setattr(search, 'retrieve', lambda *a: (
+        ([{}], {'eligible_count': 1}) if a[-1] == 'research' else ([], {'eligible_count': 0})))
+    result = TestClient(app).get('/search', params={'q': 'exercise recovery'}).json()
+    assert result['suggested_domain'] == 'research'
+    assert result['suggested_count'] == 1
+    assert result['articles'] == []

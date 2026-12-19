@@ -28,7 +28,7 @@ def test_uncached_gpu_reranking_latency():
             if result['out_of_scope'] or result.get('suggested_domain') or timing.get('rerank_cached'):
                 continue
             assert timing['rerank_cached'] is False
-            assert timing['candidate_count']==12
+            assert timing['candidate_count']==30
             if timing['rerank_backend']!='gpu':
                 fallbacks.append(timing);continue
             measurements.append(timing['rerank_ms'])

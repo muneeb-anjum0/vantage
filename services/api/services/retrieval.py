@@ -25,7 +25,7 @@ FIELDS = "a.id,a.domain,a.authors,a.publication_year,a.study_type,a.journal,a.do
 def candidates(query, text, vector, *, domain='news'):
     return query('SELECT '+FIELDS+""" FROM raw_articles a
         JOIN enriched_insights e ON e.article_id=a.id WHERE a.domain=%s
-        ORDER BY e.embedding <=> %s::vector LIMIT 12""", (str(vector), domain, str(vector)))
+        ORDER BY e.embedding <=> %s::vector LIMIT 30""", (str(vector), domain, str(vector)))
 
 
 def scores(text, pairs):
@@ -74,7 +74,7 @@ def retrieve(query, encoder, text, sentiment=None, limit=10, domain="news"):
     candidate_count=len(rows)
     retrieved = time.perf_counter()
     if rows:
-        pairs = tuple((row['id'], row['title']+' '+summary_snippet(row.get('body'),row['title'])) for row in rows)
+        pairs = tuple((row['id'], row['title']+' '+summary_snippet(row.get('body'),'')) for row in rows)
         values,cached = scores(text,pairs)
         for row,score in zip(rows,values):
             row['rerank_score'] = score
@@ -90,8 +90,7 @@ def retrieve(query, encoder, text, sentiment=None, limit=10, domain="news"):
     if pool and (len(rows) < 3 or domain == 'research'):
         # A title can be more informative than a truncated passage. Require a
         # separate neural relevance decision before accepting weak candidates.
-        shortlist = [row for row in pool if row['rerank_score'] >= score_floor - 8
-                     and row['similarity'] >= max(semantic_floor, 0.5)]
+        shortlist = [row for row in pool if row['rerank_score'] >= score_floor - 8]
         if shortlist:
             rows = review(text, shortlist)
     eligible_count=len(rows)

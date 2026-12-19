@@ -1,6 +1,6 @@
 import json
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 Domain = Literal['news', 'research']
@@ -19,14 +19,28 @@ class Question(BaseModel):
 
 class Plan(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
-    intent: Literal['search', 'out_of_scope']
-    preferred_domain: Domain
     entities: list[str]
     semantic_query: str = Field(min_length=1, max_length=1000)
+    intent: Literal['search', 'out_of_scope']
+    preferred_domain: Domain
+
+    @model_validator(mode='after')
+    def require_search_topic(self):
+        if self.intent == 'search' and self.semantic_query.strip().casefold() == 'out_of_scope':
+            raise ValueError('A search plan needs a semantic topic')
+        return self
 
 
 def decode_plan(raw, question):
-    values, _ = json.JSONDecoder().raw_decode(raw[raw.index('['):])
+    start = min(index for index in (raw.find('{'), raw.find('[')) if index >= 0)
+    values, _ = json.JSONDecoder().raw_decode(raw[start:])
+    if isinstance(values, dict):
+        if values.get('intent') == 'out_of_scope':
+            if values.get('semantic_query') not in ('', None, 'out_of_scope'):
+                raise ValueError('Out of scope plan contains a search topic')
+            values['semantic_query'] = 'out_of_scope'
+            values['entities'] = []
+        return Plan.model_validate(values)
     if len(values) == 1 and isinstance(values[0],list):
         values = values[0]
     category, entity, phrase = values[:3]

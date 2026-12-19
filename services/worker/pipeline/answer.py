@@ -80,7 +80,7 @@ def thematic_heading(heading, text, rows):
     return 'What Happened'
 
 
-def format_answer(text, rows, *, require_generated=False):
+def format_answer(text, rows, *, require_generated=False, support=None):
     if not text.strip() or is_refusal(text):raise ValueError('Empty answer or refusal')
     text = re.sub(
         r'\[(S\d+(?:\s*[,;/]\s*S\d+)+)\]',
@@ -129,7 +129,7 @@ def format_answer(text, rows, *, require_generated=False):
     overview=[]
     for line in sections['overview']:
         if 'do not establish multi-source consensus' in line.casefold():continue
-        line=grounded_prose(line,rows)
+        line = support(line, rows) if support else grounded_prose(line, rows)
         if not line:continue
         if require_generated:
             line = align_attributions(line, rows)
@@ -146,6 +146,17 @@ def format_answer(text, rows, *, require_generated=False):
             indices=[index for index,row in ranked[:min(2,len(rows))]]
             line+=' '+''.join('[S'+str(index+1)+']' for index in indices)
         overview.append(line)
+    if not overview and require_generated and support:
+        # Models sometimes put the first cited paragraph under a later heading.
+        # Promote verified generated prose rather than assigning invented citations.
+        for candidate in sections['depth']:
+            if candidate.startswith('### ') or not re.search(r'\[S\d+\]', candidate):
+                continue
+            verified = support(candidate, rows)
+            if verified:
+                overview = [verified]
+                sections['depth'].remove(candidate)
+                break
     if not overview and require_generated:
         raise ValueError("Missing grounded overview")
     if not overview:
@@ -197,7 +208,7 @@ def format_answer(text, rows, *, require_generated=False):
             blocks.setdefault(lead, []).append(line)
     for lead, lines in blocks.items():
         raw = ' '.join(lines)
-        grounded = grounded_prose(raw, rows)
+        grounded = support(raw, rows) if support else grounded_prose(raw, rows)
         if require_generated and grounded and not re.search(r'\[S\d+\]', grounded, re.I):
             original_markers = re.findall(r'\[S\d+\]', raw, re.I)
             grounded += ' ' + ''.join(dict.fromkeys(original_markers))
@@ -245,6 +256,7 @@ def format_answer(text, rows, *, require_generated=False):
 
 def clean_model_prose(value):
     """Discard structural fragments even when the outer object is valid."""
+    value = re.sub(r'\bSource\s+S(\d+)\b', r'[S\1]', value, flags=re.I)
     value = re.sub(r'```[^\n]*', '', value)
     value = re.sub(r'\[S(\d+)\]', r' SOURCEID\1TOKEN ', value, flags=re.I)
     value = re.sub(r'[\[{].*', '', value, flags=re.S)
@@ -254,7 +266,7 @@ def clean_model_prose(value):
     return plain(value).strip()
 
 
-def format_generated_json(text, rows):
+def format_generated_json(text, rows, support=None):
     from services.worker.pipeline.schema import normalize_output
     data = normalize_output(text)
     lines = ['Overview', clean_model_prose(data['overview']), 'In-Depth']
@@ -283,14 +295,78 @@ def format_generated_json(text, rows):
             existing = set(re.findall(r'\[S\d+\]', body, re.I))
             markers = [marker for marker in dict.fromkeys(markers) if marker not in existing]
             lines.extend(['### ' + heading, body + (' ' + ''.join(markers) if markers else '')])
-    return format_answer('\n'.join(lines), rows, require_generated=True)
+    return format_answer('\n'.join(lines), rows, require_generated=True, support=support)
 
 
-def format_summary(text, rows):
+def format_summary(text, rows, support=None):
     if text.lstrip().startswith(('{', '```json')):
-        return format_generated_json(text, rows)
+        return format_generated_json(text, rows, support=support)
+    text = re.sub(r'\[\s*(\d+)\s*\]', r'[S\1]', text)
+    text = re.sub(r'\bSource\s+S(\d+)\b', r'[S\1]', text, flags=re.I)
     # Keep a citation with its sentence when splitting prose for evidence checks.
     text = re.sub(r'([.!?])[ \t]+((?:\[S\d+\][ \t]*)+)',
                   lambda m: ' ' + m[2].rstrip() + m[1] + ' ', text)
-    lines = [clean_model_prose(line) for line in text.splitlines()]
-    return format_answer('\n'.join(lines), rows, require_generated=True)
+    text = re.sub(
+        r'\[(S\d+(?:\s*[,;/]\s*S\d+)+)\]',
+        lambda match: ''.join(f'[{marker}]' for marker in re.findall(r'S\d+', match[1], re.I)),
+        text, flags=re.I,
+    )
+    lines = []
+    for line in text.splitlines():
+        sentences = re.split(r'(?<=[.!?])\s+(?!\[S\d+\])', line)
+        safe = [sentence for sentence in sentences
+                if all(1 <= int(value) <= len(rows)
+                       for value in re.findall(r'\[S(\d+)\]', sentence, re.I))]
+        clean = clean_model_prose(' '.join(safe))
+        if re.fullmatch(r'(?:\[S\d+\][\s,]*)+', clean, re.I):
+            previous = next((i for i in range(len(lines)-1, -1, -1) if lines[i].strip()), None)
+            if previous is not None and not lines[previous].startswith('#') and lines[previous].casefold() not in {'overview', 'in-depth', 'sources'}:
+                lines[previous] += ' ' + clean
+                continue
+        lines.append(clean)
+    return format_answer('\n'.join(lines), rows, require_generated=True, support=support)
+
+
+def format_with_repair(text, rows, repair, support=None, formatter=format_summary):
+    import logging
+    try:
+        return formatter(text, rows, support=support)
+    except (ValueError, UnknownCitation) as exc:
+        logging.getLogger(__name__).warning(json.dumps({
+            'event': 'summary_repair', 'reason': type(exc).__name__, 'detail': str(exc),
+        }))
+    return formatter(repair(), rows, support=support)
+
+
+def format_dossier(text, rows, support=None):
+    """Map the lead and adaptive headings onto the shared grounding pipeline."""
+    if text.lstrip().startswith('{'):
+        from services.worker.pipeline.prompting import DossierDraft
+
+        draft = DossierDraft.model_validate_json(text)
+        def cited(part):
+            body = clean_model_prose(part.body)
+            markers = ' '.join(f'[{marker}]' for marker in part.citations)
+            return f'{body} {markers}'
+
+        lines = ['Lead', cited(draft.lead)]
+        for section in draft.sections:
+            lines.extend((f'### {clean_model_prose(section.heading)}', cited(section)))
+    else:
+        lines = text.splitlines()
+    first = next((index for index, line in enumerate(lines) if line.strip()), None)
+    if first is not None and re.fullmatch(r'[ #*]*lead[ *:]*', lines[first], re.I):
+        lines[first] = 'Overview'
+        heading = next((index for index in range(first + 1, len(lines))
+                        if re.match(r'^\s*#{2,5}\s+', lines[index])), None)
+        if heading is not None:
+            lines.insert(heading, 'In-Depth')
+    answer = format_summary('\n'.join(lines), rows, support=support)
+    answer['lead'] = answer['overview'][0]
+    answer['sections'] = []
+    for paragraph in answer['in_depth']:
+        title = re.sub(r'\[S\d+\]|\bSource\s+S\d+\b', '', paragraph['lead'], flags=re.I).strip()
+        if title:
+            answer['sections'].append({'heading': title, 'body': paragraph['prose'],
+                                       'citations': paragraph['citations']})
+    return answer

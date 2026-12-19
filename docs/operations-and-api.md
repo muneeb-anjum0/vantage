@@ -39,13 +39,19 @@ make test
 | Endpoint | Use |
 | --- | --- |
 | `GET /api/search` or `GET /search` | Ask with `q`, `domain=news\|research`, and `mode=instant\|summary`. Use `thread_id` for follow-ups. Optional `sentiment` and `limit` refine up to five results. Empty results can include `suggested_domain` and `suggested_count`. |
-| `GET /summary?ticket=...` | Follow the single use `stream_url` from search for structured server-sent events. |
+| `GET /summary?ticket=...` | Follow the single use `stream_url` from search for a cited lead and adaptive sections. |
 | `POST /api/refresh?domain=news\|research\|all` | Queue an immediate ingestion cycle. HTTP 202 includes `job_id`. |
 | `GET /api/status` or `GET /api/telemetry` | Stored counts, searchable counts, worker metrics, and the last completed scrape. Add `job_id` for refresh progress. |
 | `GET /sources?domain=news\|research` | Directory with per-source ingestion and enrichment counts. |
 | `GET /suggestions`, `/trends`, and `/entities` | News story prompts, hourly volume and tone, and the entity leaderboard. |
 | `GET /health` | Lightweight service status and queue counts. |
 | `/api/threads` | List or save threads. Read, rename, pin, or delete a thread by ID. |
+
+The summary stream ends with a `done` event containing `lead`,
+`sections`, and `sources`. The lead includes prose and resolved citations.
+Each section has a `heading`, `body`, and `citations`. Citation URLs come
+from the retrieved documents. A `fallback` event means the model could not
+complete the briefing.
 
 ```sh
 curl -fsS -G http://localhost:8000/api/search \
@@ -101,3 +107,24 @@ For a deployment with the corresponding articles and studies indexed, set
 real model calls, including the summary stream. Research queries can index
 new studies. Search the API and worker logs for `summary_fallback` to find
 the failure category and details.
+
+For broader conversation testing, run the live matrix after the stack is healthy.
+
+```sh
+python scripts/eval_extreme_queries.py --base http://localhost:8000 --output /tmp/queries.json
+python scripts/eval_extreme_queries.py --retry-from /tmp/queries.json --output /tmp/retry.json
+```
+
+The matrix checks fifty questions, including typos, conversation follow-ups,
+domain switches and abstention. It saves actual generated turns in temporary
+threads and removes those threads afterward. Research augmentation may add
+real studies to the index. A retry replays affected conversations from their
+opening question and keeps separate results for repeated prompts.
+
+Use `--include 'anything bad in tech'` to repeat an additional passing case
+during a retry. The report preserves every case from the original matrix.
+Worker logs retain rejection details. Evidence checks use Qwen against cited
+excerpts, which supports paraphrases but remains a model judgment.
+
+Run `node tests/browser_responsive.cjs` with Playwright to check header bounds,
+horizontal overflow and composer clearance at six viewport widths.

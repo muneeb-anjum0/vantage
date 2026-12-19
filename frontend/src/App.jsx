@@ -10,9 +10,21 @@ import { documentLabel, preference, remember, request, summary, turnId } from '.
 const threadKey = domain => 'vantage_active_thread_' + domain;
 
 function briefSections(briefing) {
-  return [{ title: 'Overview', paragraphs: briefing.overview || [] },
-    { title: 'In-Depth', paragraphs: (briefing.in_depth || []).flatMap(point =>
-      point.paragraphs.map((paragraph, index) => ({ ...paragraph, lead: index === 0 ? point.title : undefined }))) }];
+  return (briefing.in_depth || []).map(point => ({ title: point.title, paragraphs: point.paragraphs }));
+}
+
+function dossierTurns(messages) {
+  const turns = [];
+  for (const message of messages) {
+    if (message.role === 'user') {
+      turns.push({ id: message.id, prompt: message.content });
+    } else if (turns.length && !turns.at(-1).answer) {
+      turns.at(-1).answer = message;
+    } else {
+      turns.push({ id: message.id, prompt: message.payload?.prompt || 'Saved briefing', answer: message });
+    }
+  }
+  return turns;
 }
 
 export default function App() {
@@ -95,9 +107,18 @@ export default function App() {
     return () => document.removeEventListener('keydown', shortcuts);
   }, []);
 
+  useLayoutEffect(() => {
+    if (!dock.current) return;
+    const observer = new ResizeObserver(entries => {
+      document.documentElement.style.setProperty('--dock-clearance', (entries[0].target.offsetHeight + 104) + 'px');
+    });
+    observer.observe(dock.current);
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => {
-    if (messages.length) end.current?.scrollIntoView({ block: 'end', behavior: 'instant' });
-  }, [messages]);
+    if (messages.length) end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
+  }, [messages.length]);
 
   useLayoutEffect(() => {
     const origin = dockOrigin.current;
@@ -251,35 +272,42 @@ export default function App() {
       const fallback = {
         domain, mode: 'instant', articles: data.articles, briefing: data.briefing, consensus: data.evidence?.consensus,
         message: data.message, bridge: data.suggested_domain, count: data.suggested_count, prompt, visuals: data.briefing.visuals,
-        sections: briefSections(data.briefing), seconds: (performance.now() - start) / 1000,
+        lead: data.briefing.overview?.[0], sections: briefSections(data.briefing), seconds: (performance.now() - start) / 1000,
       };
       let result = fallback;
       if (data.stream_url) {
+        setMessages(previous => previous.map(message => message.id === answerId
+          ? { ...message, stage: '[VEC] CORPUS RETRIEVED. OPENING DOSSIER...' } : message));
         const sections = [];
         let completed = false;
+        let lead = null;
         try {
           await summary(data.stream_url, signal, event => {
+            if (event.event === 'lead') lead = event;
             if (event.event === 'section') sections.push({ title: event.title, paragraphs: [] });
             if (event.event === 'sentence' && sections.length) sections.at(-1).paragraphs.push(event);
-            if (event.event === 'status' || event.event === 'sentence') {
-              show({ ...fallback, mode: 'summary', sections: sections.map(section => ({
+            if (['status', 'lead', 'sentence'].includes(event.event)) {
+              show({ ...fallback, mode: 'summary', lead, sections: sections.map(section => ({
                 ...section, paragraphs: [...section.paragraphs],
               })), note: event.event === 'status' ? event.note : null });
             }
             if (event.event === 'done') {
               completed = true;
-              result = { ...fallback, mode: 'summary', sections, note: null, sources: event.sources,
+              result = { ...fallback, mode: 'summary', lead: event.lead || lead, sections: event.sections || sections, note: null, sources: event.sources,
                 visuals: event.visuals, consensus: event.consensus || fallback.consensus, seconds: (performance.now() - start) / 1000 };
             }
           });
         } catch (error) {
           if (signal.aborted) return;
         }
-        if (!completed) result = { ...fallback, note: 'Showing the retrieved evidence.' };
+        if (!completed) result = { ...fallback, note: 'AI Brief did not complete. Showing the retrieved evidence.' };
       }
       if (signal.aborted) return;
+      if (!data.stream_url && mode === 'summary' && data.articles.length) {
+        result = { ...result, note: 'AI Brief is unavailable. Showing the retrieved evidence.' };
+      }
       show(result);
-      const content = result.message || result.sections.flatMap(section => section.paragraphs)
+      const content = result.message || [result.lead, ...result.sections.flatMap(section => section.paragraphs || [{ prose: section.body }])].filter(Boolean)
         .map(paragraph => paragraph.prose || paragraph.claim || '').join('\n');
       try {
         const record = await request('/api/threads', { method: 'POST', signal,
@@ -298,14 +326,19 @@ export default function App() {
     }
   }
 
+  const turns = dossierTurns(messages);
   const visibleFeeds = feeds.filter(feed => (feed.domain || 'news') === domain);
   return <>
     <Header {...{ domain, setDomain: switchDomain, status, sync, refresh, newChat }} openHistory={() => setHistory(true)} openTrends={() => setTrends(true)} />
     <main className={landing ? 'landing' : 'chat'}>
       {landing ? <HeroEmptyState domain={domain} /> : <div id="thread" aria-label="Conversation">
-        {messages.map(item => item.role === 'user'
-          ? <div className="user" key={item.id}>{item.content}</div>
-          : <ResponseCard onSwitch={bridge} key={item.id} item={item} feeds={feeds} />)}
+        {turns.length > 1 && <nav className="dossier-timeline" aria-label="Dossier timeline">
+          {turns.map((turn, index) => <a key={turn.id} href={'#dossier-' + turn.id}>
+            [{String(index + 1).padStart(2, '0')}] {index === 0 ? 'Initial query' : turn.prompt}
+          </a>)}
+        </nav>}
+        {turns.map((turn, index) => <ResponseCard key={turn.id} turn={turn} index={index}
+          item={turn.answer || { pending: true }} onSwitch={bridge} feeds={feeds} />)}
         <div ref={end} />
       </div>}
       <div className="dock" ref={dock}>

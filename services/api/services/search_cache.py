@@ -26,7 +26,7 @@ def digest(*parts):
 
 
 def key(query, sentiment, limit, domain, mode, revision):
-    fingerprint = digest("semantic-v5", query.strip().casefold(), sentiment, limit,
+    fingerprint = digest("semantic-v6", query.strip().casefold(), sentiment, limit,
                          os.getenv('SEARCH_MIN_RERANK_SCORE', '0.0'),
                          os.getenv('SEARCH_MIN_SIMILARITY', '0.35'))
     return f'rag:{domain}:{mode}:{revision}:{fingerprint}'

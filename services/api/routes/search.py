@@ -32,6 +32,16 @@ def encode_query(text):
     return vector
 
 
+def retrieve_corpus(topic, sentiment, domain):
+    articles, timings = retrieve(db.query, encode_query, topic, sentiment, 10, domain)
+    augmentation = None
+    if domain == 'research' and timings.get('eligible_count', len(articles)) < 3:
+        augmentation = augment(topic)
+        if augmentation['added']:
+            articles, timings = retrieve(db.query, encode_query, topic, sentiment, 10, domain)
+    return articles, timings, augmentation
+
+
 @router.get('/api/search')
 @router.get('/search')
 def search(
@@ -78,11 +88,7 @@ def search(
         articles, timings = [], {}
     else:
         try:
-            articles, timings = retrieve(db.query, encode_query, planned.semantic_query, sentiment, 10, domain)
-            if domain == 'research' and timings.get('eligible_count', len(articles)) < 3:
-                augmentation = augment(planned.semantic_query)
-                if augmentation['added']:
-                    articles, timings = retrieve(db.query, encode_query, planned.semantic_query, sentiment, 10, domain)
+            articles, timings, augmentation = retrieve_corpus(planned.semantic_query, sentiment, domain)
         except (OSError, ValueError, httpx.HTTPError) as exc:
             log.warning('Search inference failed: %s', exc)
             raise HTTPException(503, 'The local inference worker is not ready') from exc
@@ -95,7 +101,7 @@ def search(
             seen.add(publisher)
         articles = (first + others)[:limit]
         timings['search_cache_hit'] = False
-        if augmentation is None or augmentation['providers_available'] == 2:
+        if augmentation is None or timings.get('eligible_count', len(articles)) >= 3:
             search_cache.put(*args, {'articles': articles, 'timings': timings})
     message = None
     if rejected:
@@ -116,14 +122,24 @@ def search(
         'stream_url': None,
     }
     if mode in ('summary', 'synthesis', 'ai_brief') and articles:
-        prompt = planned.semantic_query
+        prompt = f'{q}\nResolved search topic: {planned.semantic_query}'
         stream, note = admission(prompt, articles)
         response.update(stream_url=stream, status_note=note, mode_used=('ai_brief' if mode == 'ai_brief' else 'summary') if stream else 'instant')
     timings.update(planner=backend, planning_ms=elapsed)
-    if not rejected and not articles and domain != planned.preferred_domain:
-        alternate, stats = retrieve(db.query, encode_query, planned.semantic_query, None, 10, planned.preferred_domain)
-        if alternate:
-            response.update(suggested_domain=planned.preferred_domain, suggested_count=stats.get('eligible_count', len(alternate)))
+    explicit_switch = domain != planned.preferred_domain
+    if not rejected and (explicit_switch or not timings.get('eligible_count', len(articles))):
+        alternate_domain = 'news' if domain == 'research' else 'research'
+        try:
+            if explicit_switch:
+                alternate, stats, _ = retrieve_corpus(planned.semantic_query, None, alternate_domain)
+            else:
+                alternate, stats = retrieve(db.query, encode_query, planned.semantic_query, None, 10, alternate_domain)
+        except (OSError, ValueError, httpx.HTTPError) as exc:
+            log.warning('Domain hint lookup failed: %s', exc)
+            alternate, stats = [], {}
+        if explicit_switch or alternate:
+            response.update(suggested_domain=alternate_domain,
+                            suggested_count=stats.get('eligible_count', len(alternate)))
     return response
 
 

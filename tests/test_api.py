@@ -119,11 +119,12 @@ def test_expired_synthesis_ticket():
 def test_both_modes_use_the_same_five_passage_bound(monkeypatch):
     limits=[]
     def retrieve(*args):
-        limits.append(args[-2]);return [],{}
+        limits.append((args[-2], args[-1]))
+        return [], {}
     monkeypatch.setattr(search, 'retrieve', retrieve)
     assert client.get('/search?q=Multi-source&mode=ai_brief&limit=10').status_code==200
     assert client.get('/search?q=Multi-source&mode=instant&limit=10').status_code==200
-    assert limits==[10,10]
+    assert limits == [(10, 'news'), (10, 'research')] * 2
 
 
 def test_identical_queries_preserve_the_exact_ranked_article_set_in_both_modes(monkeypatch):

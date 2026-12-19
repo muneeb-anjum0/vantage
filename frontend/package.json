@@ -2,7 +2,19 @@
   "name": "vantage-frontend",
   "private": true,
   "type": "module",
-  "scripts": {"dev": "vite", "build": "vite build"},
-  "dependencies": {"react": "19.2.3", "react-dom": "19.2.3"},
-  "devDependencies": {"vite": "^7.3.0", "@vitejs/plugin-react": "^5.1.2"}
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/pixelify-sans": "^5.3.1",
+    "@fontsource/silkscreen": "^5.3.1",
+    "react": "19.2.3",
+    "react-dom": "19.2.3"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.1.2",
+    "vite": "^7.3.0"
+  }
 }

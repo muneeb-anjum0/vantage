@@ -12,7 +12,7 @@ export default function TelemetryPopover({ status, openTrends }) {
   const gpu = status?.gpu_worker || {};
   const metric = (value, unit) => value == null ? 'Unavailable' : Math.round(value) + unit;
   return <details ref={details} className="telemetry">
-    <summary className="quiet">Razer GTX 1060</summary>
+    <summary className="quiet" aria-label="GTX 1060 telemetry">GTX 1060 <span className="gpu-live">// {gpu.timestamp ? 'Live' : 'Status'}</span></summary>
     <div className="telemetry-panel">
       <dl>
         {Object.entries({

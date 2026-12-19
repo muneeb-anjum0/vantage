@@ -8,7 +8,7 @@ from services.shared.planning import Question, Plan
 
 
 def plan(question: Question):
-    key = 'plan:' + search_cache.digest('semantic-v5', ' '.join(question.query.lower().split()),
+    key = 'plan:' + search_cache.digest('semantic-v18', ' '.join(question.query.lower().split()),
                                         question.active_domain, question.model_dump()['history'])
     cached = search_cache.read(key)
     if cached:
@@ -16,7 +16,7 @@ def plan(question: Question):
     start = time.monotonic()
     try:
         response = httpx.post(os.getenv('WORKER_URL','http://gpu-worker:8001') + '/plan',
-                              json=question.model_dump(), headers=headers(), timeout=45)
+                              json=question.model_dump(), headers=headers(), timeout=75)
         if response.status_code == 504:
             raise httpx.ReadTimeout('Planner busy')
         result = Plan.model_validate(response.raise_for_status().json())

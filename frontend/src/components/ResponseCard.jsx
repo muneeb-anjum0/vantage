@@ -1,7 +1,6 @@
 import { documentLabel } from '../api.js';
 import { Fragment, useMemo } from 'react';
 import { safeUrl } from '../api.js';
-import CoverageTonePill from './CoverageTonePill.jsx';
 
 function Links({ rows, publisher = row => row.source, sentiment = false }) {
   const seen = new Set();
@@ -47,36 +46,87 @@ function LegacyResponse({ html }) {
   return content;
 }
 
-export default function ResponseCard({ item, feeds, onSwitch }) {
-  if (item.pending) return <article className="answer thinking" role="status"><span className="spinner" /> Searching the corpus...</article>;
-  if (item.payload?.html && !item.payload.sections) return <article className="answer">
-    <LegacyResponse html={item.payload.html} />
-    <CoverageTonePill counts={item.payload.briefing?.sentiments} />
-  </article>;
-  const data = item.payload;
-  if (!data) return <article className="answer" role="status">{item.content}</article>;
-  const names = new Map(feeds.map(feed => [feed.id, feed.name]));
-  const sources = data.sources || data.articles || [];
-  return <article className="answer" data-synthesized={data.mode === 'summary' ? 'true' : undefined}>
-    {data.articles?.length > 0 && <div className="response-meta">
-      <span className="mode-pill">{data.mode === 'summary' ? 'AI Summary' : 'Instant Brief'}</span>
-      <span>{data.seconds?.toFixed(1)} s · {data.articles.length} {documentLabel(data.domain, data.articles.length)}</span>
-      <CoverageTonePill counts={data.briefing?.sentiments} domain={data.domain} claims={data.consensus} />
-    </div>}
-    {data.bridge && <button className="quiet" onClick={() => onSwitch(data.bridge, data.prompt)}>
-      Switch to {data.bridge === 'news' ? 'News' : 'Research'} ({data.count} {documentLabel(data.bridge, data.count)} found)
-    </button>}
-    {data.note && <p className="mode-note" role="status">{data.note}</p>}
-    {data.message ? <p role="status">{data.message}</p> : (data.sections || []).filter(section => section.paragraphs.length)
-      .map((section, index) => <section key={index} className={index === 0 ? 'overview-callout' : 'in-depth'}>
-        <h3 className="briefing-heading">{section.title}</h3>
+function Meter({ data }) {
+  const counts = data.briefing?.sentiments || {};
+  const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
+  if (data.domain === 'research') {
+    const agreeing = Math.max(0, ...(data.consensus || []).map(claim =>
+      claim.publisher_count || claim.source_ids?.length || claim.citations?.length || 0));
+    const strong = agreeing >= 3;
+    const filled = strong ? 8 : agreeing >= 2 ? 5 : 2;
+    return <span className="block-meter">Consensus <span aria-hidden="true">[{'█'.repeat(filled)}{'░'.repeat(10 - filled)}]</span> {strong ? 'Strong' : agreeing >= 2 ? 'Shared' : 'Limited'}</span>;
+  }
+  if (!total) return null;
+  const [tone, count] = Object.entries(counts).sort((left, right) => right[1] - left[1])[0];
+  const percentage = Math.round(count / total * 100);
+  const filled = Math.round(percentage / 10);
+  return <span className={'block-meter source-tone-' + tone}>Tone <span aria-hidden="true">[{'█'.repeat(filled)}{'░'.repeat(10 - filled)}]</span> {percentage}% {tone.slice(0, 3)}</span>;
+}
+
+function DossierSections({ data }) {
+  const legacy = (data.sections || []).map(section => section.heading
+    ? { title: section.heading, paragraphs: [{ prose: section.body, citations: section.citations }] }
+    : section);
+  const originalLead = legacy.find(section => /^(overview|lead)$/i.test(section.title));
+  const lead = data.lead ? [data.lead] : originalLead?.paragraphs || data.briefing?.overview || data.overview || [];
+  const sections = (legacy.length ? legacy.filter(section => section !== originalLead) : data.briefing?.in_depth || data.in_depth || [])
+    .flatMap(section => /^in-depth$/i.test(section.title)
+      ? section.paragraphs.map(paragraph => ({ title: paragraph.lead || 'Reported details', paragraphs: [{ ...paragraph, lead: undefined }] }))
+      : [section]).filter(section => section.paragraphs?.length);
+  return <>
+    {lead.length > 0 && <section className="executive-lead">
+      <h3 className="briefing-heading">Executive lead</h3>
+      {lead.map((point, index) => <Paragraph key={index} item={point} />)}
+    </section>}
+    {sections.length > 0 && <div className="dossier-grid" data-count={sections.length}>
+      {sections.map((section, index) => <section key={index} className="dossier-section">
+        <h3 className="briefing-heading">{String(index + 1).padStart(2, '0')} // {section.title}</h3>
         {section.paragraphs.map((point, i) => <Paragraph key={i} item={point} />)}
       </section>)}
-    {data.visuals?.map((visual, index) => <Visual key={index} visual={visual} />)}
-    {sources.length > 0 && <section className="answer-sources">
-      <h3 className="briefing-heading">Sources</h3>
-      <p className="source-links"><Links rows={sources} publisher={row => names.get(row.source) || row.source} sentiment /></p>
-    </section>}
+    </div>}
+  </>;
+}
+
+export default function ResponseCard({ item, turn, index, feeds, onSwitch }) {
+  const data = item.payload;
+  const names = new Map(feeds.map(feed => [feed.id, feed.name]));
+  const sources = data?.sources || data?.articles || [];
+  const urls = new Set();
+  return <article className="answer dossier" id={'dossier-' + turn.id}>
+    <header className="dossier-header">
+      <div className="dossier-kicker">{index === 0 ? 'Initial dossier' : 'Addendum ' + String(index + 1).padStart(2, '0')}</div>
+      <h2>{turn.prompt}</h2>
+      {data?.articles?.length > 0 && <div className="response-meta">
+        <span className="mode-pill">{data.mode === 'summary' ? 'AI Brief' : 'Instant'}</span>
+        {Number.isFinite(data.seconds) && <span>{data.seconds.toFixed(1)} s</span>}
+        <span>{data.articles.length} {documentLabel(data.domain, data.articles.length)}</span>
+        <Meter data={data} />
+      </div>}
+    </header>
+    {item.pending ? <p className="terminal-status" role="status">{item.stage || '[PLAN] NORMALIZING QUERY...'} <span>█</span></p>
+      : !data ? <p role="status">{item.content}</p> : <>
+        {data.bridge && <button className="quiet" onClick={() => onSwitch(data.bridge, data.prompt || turn.prompt)}>
+          Open {data.bridge} corpus{data.count > 0 ? ' (' + data.count + ' ' + documentLabel(data.bridge, data.count) + ')' : ''}
+        </button>}
+        {data.note && <p className="mode-note" role="status">{data.note.startsWith('Qwen is')
+          ? <>[SYN] ASSEMBLING DOSSIER... <span className="status-cursor">█</span></> : data.note}</p>}
+        {data.message ? <p role="status">{data.message}</p> : data.html && !data.sections
+          ? <LegacyResponse html={data.html} /> : <DossierSections data={data} />}
+        {data.visuals?.map((visual, i) => <Visual key={i} visual={visual} />)}
+        {sources.length > 0 && <section className="answer-sources">
+          <h3 className="briefing-heading">Source ledger</h3>
+          <div className="source-ledger">{sources.map((row, i) => {
+            const url = safeUrl(row.url);
+            if (!url || urls.has(url)) return null;
+            urls.add(url);
+            const name = row.source_name || names.get(row.source) || row.source;
+            return <a key={url} href={url} target="_blank" rel="noopener noreferrer" title={row.title}
+              className={'source-ticket source-tone-' + (row.sentiment_label || 'neutral')}>
+              [S{i + 1}] {name && name !== row.title ? name : new URL(url).hostname}
+            </a>;
+          })}</div>
+        </section>}
+      </>}
   </article>;
 }
 

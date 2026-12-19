@@ -55,10 +55,11 @@ export default function ChatDock({ onSend, busy, mode, setMode, sentiment, setSe
       setValue('');
     }
   }
-  return <ElectricBorder theme="light" borderRadius={24} thickness={1.5} strands={3} speed={1}
+  return <ElectricBorder theme="light" borderRadius={2} thickness={1.5} strands={3} speed={1}
     chaos={0.5} spread={0.6} arcs={1} flicker={0.5} interactive={false}
     active={mode === 'summary'} color={color}>
     <form id="composer" className="composer" data-mode={mode} onSubmit={submit}>
+    <label className="terminal-prefix" htmlFor="question">VANTAGE://{domain.toUpperCase()} &gt;</label>
     <div className="question-field">
     <textarea id="question" ref={textarea} rows={1} maxLength={1000} value={value}
       aria-label="Your question"
@@ -79,11 +80,11 @@ export default function ChatDock({ onSend, busy, mode, setMode, sentiment, setSe
       </details>}
       <div className="segmented mode-switch" role="group" aria-label="Response mode" data-mode={mode}>
         <span className="mode-thumb" aria-hidden="true" />
-        {[['instant', 'Instant Brief'], ['summary', 'AI Summary']].map(([key, label]) =>
+        {[['instant', 'Instant'], ['summary', 'AI Brief']].map(([key, label]) =>
           <button type="button" key={key} aria-pressed={mode === key} onClick={() => setMode(key)}>{label}</button>)}
       </div>
       <button id="send" type="submit" disabled={busy || !value.trim()} aria-label={busy ? 'Working' : 'Send question'}>
-        {busy ? <span className="spinner" /> : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7" /></svg>}
+        {busy ? <span className="spinner" /> : <span aria-hidden="true">Run ↵</span>}
       </button>
     </div>
     </form>
