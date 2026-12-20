@@ -48,23 +48,62 @@
   box-shadow: 3px 3px 0 var(--ink);
 }
 .history-anchor:has(> [aria-expanded=true]) { z-index: 15; }
-.topbar .corpus { isolation: isolate; gap: 0; }
-.topbar .corpus button { width: 76px; }
-.topbar .corpus button:not(:disabled) {
+.header-actions > .history-anchor { display: flex; }
+.topbar .header-actions > button,
+.topbar .header-actions > .history-anchor > button,
+.topbar .header-actions > .telemetry > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 29px;
+  min-height: 29px;
+  padding-block: 0;
+  line-height: 1;
+  text-align: center;
+}
+.topbar .corpus {
+  --tab-inset: 3px;
+  isolation: isolate;
+  gap: 0;
+  padding: var(--tab-inset);
+}
+.topbar .corpus button {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  padding: 0;
+  line-height: 1;
+  text-align: center;
+}
+.topbar .header-left .corpus button:not(:disabled) {
   background: transparent;
-  border-color: transparent;
+  border: 0;
   box-shadow: none;
   transform: none;
 }
+.topbar .header-left .corpus button:not(:disabled):hover {
+  background: transparent;
+  box-shadow: 5px 5px 0 var(--ink);
+  transform: translate(-2px, -2px);
+}
+.topbar .header-left .corpus button:not(:disabled):active {
+  box-shadow: none;
+  transform: translate(2px, 2px);
+}
 .topbar .corpus .corpus-thumb {
   display: block;
+  inset: var(--tab-inset) auto var(--tab-inset) var(--tab-inset);
+  width: calc(50% - var(--tab-inset));
+  height: auto;
   background: var(--accent-dark);
   border: 0;
   transform: translate3d(0, 0, 0);
-  transition: transform 260ms var(--snap);
+  transition: transform 260ms var(--snap), translate 120ms var(--snap);
 }
 .topbar .corpus .corpus-thumb[data-domain=research] { transform: translate3d(100%, 0, 0); }
-.topbar .corpus button[aria-pressed=true]:not(:disabled) { color: var(--surface); }
+.topbar .corpus:has(button[aria-pressed=true]:hover) .corpus-thumb { translate: -2px -2px; }
+.topbar .corpus:has(button[aria-pressed=true]:active) .corpus-thumb { translate: 2px 2px; }
+.topbar .header-left .corpus button[aria-pressed=true]:not(:disabled) { color: var(--surface); }
 .dossier-readout {
   display: flex;
   align-items: center;
