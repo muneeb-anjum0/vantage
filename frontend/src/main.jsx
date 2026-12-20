@@ -7,5 +7,7 @@ import '@fontsource-variable/jetbrains-mono/wght.css';
 import './theme.css';
 import './broadsheet.css';
 import './history.css';
+import '@fontsource-variable/inter/wght.css';
+import './polish.css';
 
 createRoot(document.getElementById('root')).render(<App />);

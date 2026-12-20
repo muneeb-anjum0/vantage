@@ -117,8 +117,8 @@ export default function ResponseCard({ item, turn, index, feeds, onSwitch, onRet
       <h2>{turn.prompt}</h2>
       {data?.articles?.length > 0 && <div className="response-meta">
         {data.mode !== 'no_evidence' && <span className="mode-pill">{data.mode === 'summary' ? 'AI Brief' : 'Instant'}</span>}
-        {Number.isFinite(data.seconds) && <span>{data.seconds.toFixed(1)} s</span>}
-        <span>{data.articles.length} {documentLabel(data.domain, data.articles.length)}</span>
+        {Number.isFinite(data.seconds) && <span className="number">{data.seconds.toFixed(1)} s</span>}
+        <span><span className="number">{data.articles.length}</span> {documentLabel(data.domain, data.articles.length)}</span>
         <Meter data={data} />
       </div>}
     </header>

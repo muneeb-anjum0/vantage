@@ -25,6 +25,8 @@ def entities(limit: int = Query(20, ge=1, le=100), hours: int = Query(24, ge=1, 
 
 @router.get('/sources')
 def sources(domain: Literal['news', 'research'] = 'news'):
+    from services.scraper.research import ACADEMIC_PROVIDERS
+
     counts = {row['source']: row for row in query(
         'SELECT a.source,count(*) AS articles,count(e.article_id) AS enriched,max(a.scraped_at) AS last_ingested_at '
         'FROM raw_articles a LEFT JOIN enriched_insights e ON a.id=e.article_id WHERE a.domain=%s GROUP BY a.source', (domain,)
@@ -32,7 +34,7 @@ def sources(domain: Literal['news', 'research'] = 'news'):
     feeds = [feed for feed in get_feeds() if feed.get('domain', 'news') == domain]
     if domain == 'research':
         feeds.extend({'id': key, 'name': name, 'short_name': name, 'domain': domain, 'category': 'Research'}
-                     for key, name in [('europe_pmc', 'Europe PMC'), ('pubmed', 'PubMed'), ('openalex', 'OpenAlex')])
+                     for key, name in ACADEMIC_PROVIDERS.items())
     return {
         'poll_interval_seconds': 3600 if domain == 'research' else int(os.getenv('SCRAPE_INTERVAL_SECONDS', '300')),
         'sources': [

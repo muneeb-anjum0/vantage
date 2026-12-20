@@ -1,6 +1,7 @@
 from services.shared.article_text import clean_body
 import hashlib
 import calendar
+import re
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, urlunsplit
 import feedparser
@@ -14,6 +15,8 @@ def clean_html(value):
 def normalize_url(url):
     p=urlsplit(url)
     if p.scheme not in ('http','https') or not p.netloc: raise ValueError('Invalid article URL')
+    if p.hostname in ('arxiv.org', 'www.arxiv.org', 'export.arxiv.org') and p.path.startswith('/abs/'):
+        return urlunsplit(('https', 'arxiv.org', re.sub(r'v[0-9]+$', '', p.path), '', ''))
     return urlunsplit((p.scheme,p.netloc.lower(),p.path,p.query,''))
 
 def parse(source, content):

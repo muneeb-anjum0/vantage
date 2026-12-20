@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react';
 
-export default function HeroEmptyState({ domain }) {
+export default function HeroEmptyState({ domain, outlets }) {
   return <div className="hero">
     <h1>Vantage</h1>
     <p className="theme-enter" key={domain}>{domain === 'news'
-      ? 'Real-time regional & tech news intelligence across 45+ verified outlets.'
+      ? (outlets ? `Regional and tech news from ${outlets} outlets.` : 'Regional and tech news intelligence.')
       : 'Peer-reviewed sports science, biomechanics, nutrition & tech research intelligence.'}</p>
   </div>;
 }
@@ -51,11 +51,18 @@ export function SuggestedCarousel({ prompts, busy, onSelect, onReshuffle }) {
 }
 
 export function FeedMarquee({ feeds }) {
+  const providers = new Map();
+  for (const feed of feeds) {
+    const id = feed.id.startsWith('arxiv_') ? 'arxiv' : feed.id;
+    const previous = providers.get(id);
+    providers.set(id, { ...feed, id, short_name: id === 'arxiv' ? 'arXiv' : feed.short_name,
+      articles: (previous?.articles || 0) + (feed.articles || 0) });
+  }
   if (!feeds.length) return null;
   return <section className="feed-directory" aria-label="Live sources">
     <h2>Live sources</h2>
     <div className="feed-strip" tabIndex={0} aria-label="Source counts">
-      {feeds.map(feed => <span className="feed-pill" key={feed.id}>
+      {[...providers.values()].map(feed => <span className="feed-pill" key={feed.id}>
         {feed.short_name || feed.name} <small>{feed.articles ?? 0}</small>
       </span>)}
     </div>

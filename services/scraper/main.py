@@ -12,7 +12,9 @@ from psycopg_pool import AsyncConnectionPool
 from redis.asyncio import Redis
 
 from services.scraper.fetcher import fetch_feed, isolated_poll
-from services.scraper.research import INSERT_STUDY, LIFE_SCIENCES, TECH, europe_pmc, harvest, openalex, pubmed
+from services.scraper.research import (
+    INSERT_STUDY, LIFE_SCIENCES, TECH, crossref, europe_pmc, harvest, openalex, plos, pubmed, unique_studies,
+)
 from services.shared.corpus import DOMAINS, REFRESH_PRIORITY, REFRESH_QUEUE, revisions
 from services.scraper.registry import INTERVAL, registry
 
@@ -60,13 +62,14 @@ async def main():
         jobs = [(provider, topic) for provider, topics in (
             (europe_pmc, LIFE_SCIENCES), (pubmed, LIFE_SCIENCES),
             (openalex, LIFE_SCIENCES + TECH),
+            (crossref, ('exercise physiology', 'biomechanics', 'sports nutrition', 'machine learning')),
+            (plos, ('exercise physiology', 'nutrition', 'psychology', 'medicine')),
         ) for topic in topics]
         results = await asyncio.to_thread(harvest, jobs)
         inserted = 0
         async with pool.connection() as conn:
-            for result in results:
-                for row in result or []:
-                    inserted += (await conn.execute(INSERT_STUDY, row)).rowcount
+            for row in unique_studies(results):
+                inserted += (await conn.execute(INSERT_STUDY, row)).rowcount
         if inserted:
             await redis.mset(revisions(('research',)))
         return inserted, sum(batch is not None for batch in results), sum(batch is None for batch in results)

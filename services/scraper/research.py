@@ -13,6 +13,8 @@ log = logging.getLogger(__name__)
 PMC = 'https://www.ebi.ac.uk/europepmc/webservices/rest/search'
 OPENALEX = 'https://api.openalex.org/works'
 PUBMED = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/'
+CROSSREF = 'https://api.crossref.org/works'
+PLOS = 'https://api.plos.org/search'
 _NCBI_LOCK = threading.Lock()
 _NCBI_NEXT = 0.0
 LIFE_SCIENCES = ('exercise physiology', 'resistance training', 'biomechanics', 'muscle hypertrophy',
@@ -59,6 +61,31 @@ def openalex(client, topic):
                      row.get('type'), row.get('doi'), row['id']) for row in data['results']]
 
 
+def crossref(client, topic):
+    response = client.get(CROSSREF, params={'query.bibliographic': topic,
+                          'filter': 'has-abstract:true,type:journal-article', 'rows': 4})
+    rows = response.raise_for_status().json()['message']['items']
+    return [document('crossref', row['DOI'], next(iter(row.get('title', [])), None), row.get('abstract'),
+                     ', '.join(' '.join(filter(None, (author.get('given'), author.get('family'))))
+                               for author in row.get('author', [])),
+                     row.get('issued', {}).get('date-parts', [[None]])[0][0],
+                     next(iter(row.get('container-title', [])), None), row.get('type'), row['DOI'])
+            for row in rows if row.get('DOI')]
+
+
+def plos(client, topic):
+    response = client.get(PLOS, params={'q': topic, 'fq': 'article_type:"Research Article"',
+                          'fl': 'id,title,abstract,author,publication_date,journal', 'rows': 4})
+    rows = response.raise_for_status().json()['response']['docs']
+    return [document('plos', row['id'], row.get('title'), ' '.join(row.get('abstract') or []),
+                     ', '.join(row.get('author') or []), (row.get('publication_date') or '')[:4],
+                     row.get('journal'), 'Research Article', row['id']) for row in rows if row.get('id')]
+
+
+ACADEMIC_PROVIDERS = {'europe_pmc': 'Europe PMC', 'pubmed': 'PubMed', 'openalex': 'OpenAlex',
+                      'crossref': 'Crossref', 'plos': 'PLOS'}
+
+
 def ncbi_get(client, endpoint, params):
     global _NCBI_NEXT
     with _NCBI_LOCK:
@@ -96,7 +123,8 @@ def harvest(jobs, timeout=8):
     def fetch(job):
         provider, topic = job
         try:
-            with httpx.Client(timeout=httpx.Timeout(timeout, connect=3), follow_redirects=True) as client:
+            with httpx.Client(timeout=httpx.Timeout(timeout, connect=3), follow_redirects=True,
+                              headers={'User-Agent': 'Vantage/1.0 (+https://github.com/muneeb-anjum0/vantage)'}) as client:
                 return [row for row in provider(client, topic) if row]
         except (httpx.HTTPError, ValueError, TypeError, KeyError, ElementTree.ParseError):
             log.warning('Research provider failed: %s', provider.__name__, exc_info=True)
@@ -104,6 +132,19 @@ def harvest(jobs, timeout=8):
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         return list(pool.map(fetch, jobs))
+
+
+def unique_studies(batches):
+    identifiers = set()
+    titles = set()
+    for batch in batches:
+        for row in batch or []:
+            title = ' '.join(re.findall(r'\w+', row['title'].casefold()))
+            if row['external_id'] in identifiers or title in titles:
+                continue
+            identifiers.add(row['external_id'])
+            titles.add(title)
+            yield row
 
 
 INSERT_STUDY = """

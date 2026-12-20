@@ -22,7 +22,7 @@ def test_production_bundle_and_spa_routes():
     assert bundle.status_code == 200
     assert 'vantage_domain' in bundle.text
     assert 'Peer-reviewed sports science' in bundle.text
-    assert 'Real-time regional & tech news intelligence' in bundle.text
+    assert 'Regional and tech news from' in bundle.text
     stylesheet = client.get(css).text.lower()
     for token in ('#f4f1ea', '#fbf9f5', '#d9480f', '#fff1e6', '#eef1f4', '#f8fafc', '#0f766e', '#e6f7f5'):
         assert token in stylesheet

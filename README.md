@@ -9,9 +9,21 @@ headless Ubuntu Server. I reach it from my Fedora laptop over the home network
 or Tailscale. Stories, models and the database stay on hardware I already own,
 so there is no cloud bill to keep an eye on.
 
-Open Vantage to switch between News in Signal Press and Research in Lab Terminal. News covers regional reporting, technology, markets, world events, and
-sports across 45+ configured channels. Research searches published studies and
-preprints. Both modes offer an Instant Brief or an optional cited AI Summary.
+This is my local intelligence broadsheet. News opens in orange Signal Press.
+Research uses teal Lab Terminal and searches studies and preprints. The News
+catalog has 67 channels from 63 publishers. Research has six providers, with
+eight arXiv categories shown as one provider in the interface.
+
+A query goes through Qwen for planning, then through a pgvector HNSW search and
+a cross-encoder that sorts the candidate passages. Research can bring in more
+papers from public APIs when local evidence is thin. Instant Brief shows the
+retrieved evidence. AI Brief asks Qwen for a second pass to assemble the dossier
+and checks its claims against the cited passages.
+
+I moved the composer above the dossier because the floating chat box covered
+the source ledger. The WebGL glow and canvas border also felt out of place and
+cost more to draw than the single SVG orbit. History now opens under its button,
+and the pixel type has regular digits so I can read telemetry at a glance.
 
 ## The shape of it
 
@@ -27,7 +39,7 @@ flowchart LR
         Pakistan["Pakistan"]
         World["World and Middle East"]
         Sports["Sports"]
-        Research["Europe PMC, PubMed, OpenAlex, arXiv"]
+        Research["Europe PMC, PubMed, OpenAlex, arXiv, Crossref, PLOS"]
     end
 
     subgraph Vantage["Vantage on the Razer laptop<br/>Ubuntu Server, i7-8750H, GTX 1060 6 GB"]
@@ -84,3 +96,17 @@ flowchart LR
 - [The Razer server](docs/razer-server-setup.md) covers the headless host and Tailscale setup.
 
 The source code lives in `frontend/`, `services/`, `infra/`, and `tests/`.
+
+
+## Run it
+
+Use [SETUP.md](SETUP.md) for a fresh installation. On gpu-node, build and start
+the Compose stack with `docker compose up -d --build` using the GPU configuration
+from setup. The React code lives in `frontend/` and builds into the API image.
+Five containers do the rest: api, scraper, gpu-worker, redis, and postgres.
+
+Run the Python suite with `pytest` and use the Chromium checks in the
+[operations guide](docs/operations-and-api.md) for layout and interaction.
+Check `/health` first if something stalls, then read the matching service logs.
+To shut the host down cleanly from the workstation, run
+`ssh -t muneeb@gpu-node "sudo poweroff"`.

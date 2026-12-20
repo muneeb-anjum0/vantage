@@ -13,7 +13,7 @@ def test_feed_registry_hot_reloads_yaml(tmp_path, monkeypatch):
 def test_disabled_feed_is_not_active():
     feeds = get_feeds()
     assert sum(feed['domain'] == 'news' for feed in feeds) >= 45
-    assert sum(feed['domain'] == 'research' for feed in feeds) == 4
+    assert sum(feed['domain'] == 'research' for feed in feeds) == 8
     assert all(feed['enabled'] for feed in feeds)
     assert all('rate_limit_seconds' in feed and 'category' in feed for feed in feeds)
 

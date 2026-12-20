@@ -4,7 +4,29 @@ import pytest
 from services.api.main import app
 from services.api.routes import corpus, search
 from services.api.services import research, retrieval, search_cache
-from services.scraper.research import abstract_text, europe_pmc, openalex
+from services.scraper.research import abstract_text, crossref, europe_pmc, openalex, plos
+
+
+def test_new_academic_providers_share_doi_identity():
+    import httpx
+
+    doi = '10.1000/study'
+
+    def response(request):
+        if request.url.host == 'api.crossref.org':
+            return httpx.Response(200, json={'message': {'items': [
+                {'DOI': doi.upper(), 'title': ['Trial'], 'abstract': '<p>Abstract.</p>',
+                 'issued': {'date-parts': [[2025]]}},
+            ]}})
+        return httpx.Response(200, json={'response': {'docs': [
+            {'id': doi, 'title': 'Trial', 'abstract': ['Abstract.'], 'publication_date': '2025-01-01'},
+        ]}})
+
+    with httpx.Client(transport=httpx.MockTransport(response)) as client:
+        first, second = crossref(client, 'training')[0], plos(client, 'training')[0]
+    assert first['external_id'] == second['external_id']
+    assert first['body'] == second['body'] == 'Abstract.'
+    assert first['publication_year'] == second['publication_year'] == 2025
 from services.worker.pipeline.prompting import messages
 
 
@@ -81,8 +103,8 @@ def test_cache_namespaces_and_versions(monkeypatch):
 
 def test_research_provider_dispatch_and_prompt(monkeypatch):
     monkeypatch.setattr(research, 'harvest', lambda jobs, timeout: [None] if jobs[0][0] == europe_pmc else [[]]
-                        if [provider for provider, _ in jobs] == [openalex] else pytest.fail('Wrong providers'))
-    assert research.augment('tricep pushdowns vs overhead extension hypertrophy')['providers_available'] == 1
+                        if jobs[0][0] in (openalex, crossref, plos) else pytest.fail('Wrong providers'))
+    assert research.augment('tricep pushdowns vs overhead extension hypertrophy')['providers_available'] == 3
     assert abstract_text({'world': [1], 'hello': [0, 2]}) == 'hello world hello'
     passage = {'domain': 'research', 'source': 'arxiv', 'title': 'Abstract', 'url': 'https://arxiv.org'}
     assert 'Methodology & Sample Context' in messages('What do studies show?', [passage])[0]['content']
@@ -222,7 +244,7 @@ def test_live_providers_use_identical_semantic_query(monkeypatch):
     monkeypatch.setattr(research, 'harvest', harvest)
     topic = 'triceps brachii resistance training'
     research.augment(topic)
-    assert set(seen) == {(provider, topic, 4) for provider in (europe_pmc, openalex)}
+    assert set(seen) == {(provider, topic, 4) for provider in (europe_pmc, openalex, crossref, plos)}
 
 
 def test_research_candidates_below_extra_similarity_floor_get_reviewed(monkeypatch):

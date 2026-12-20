@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-export default function TelemetryPopover({ status, openTrends }) {
+export default function TelemetryPopover({ status, openTrends, busy }) {
   const details = useRef(null);
   useEffect(() => {
     function outside(event) {
@@ -12,7 +12,10 @@ export default function TelemetryPopover({ status, openTrends }) {
   const gpu = status?.gpu_worker || {};
   const metric = (value, unit) => value == null ? 'Unavailable' : Math.round(value) + unit;
   return <details ref={details} className="telemetry">
-    <summary className="quiet" aria-label="GTX 1060 telemetry">GTX 1060 <span className="gpu-live">// {gpu.timestamp ? 'Live' : 'Status'}</span></summary>
+    <summary className="quiet" aria-label="GTX 1060 telemetry">GTX <span className="number">1060</span>
+      <span className="gpu-live">// {busy ? 'Busy' : gpu.timestamp ? 'Live' : 'Idle'}</span>
+      <span className="gpu-led" data-state={busy ? 'busy' : gpu.timestamp ? 'live' : 'idle'} aria-hidden="true" />
+    </summary>
     <div className="telemetry-panel">
       <dl>
         {Object.entries({

@@ -37,7 +37,7 @@ export default function App() {
   const [trends, setTrends] = useState(false);
   const [status, setStatus] = useState(null);
   const [feeds, setFeeds] = useState([]);
-  const [newsPrompts, setNewsPrompts] = useState([]);
+  const [prompts, setPrompts] = useState({});
   const [sync, setSync] = useState({ running: false });
   const active = useRef(null);
   const refreshJob = useRef(null);
@@ -56,7 +56,7 @@ export default function App() {
 
   function reloadFeeds(target, signal) {
     return request('/sources?domain=' + target, { signal }).then(data => {
-      if (latestDomain.current === target) setFeeds(data.sources);
+      setFeeds(previous => [...previous.filter(feed => feed.domain !== target), ...data.sources]);
     });
   }
 
@@ -66,27 +66,29 @@ export default function App() {
       try {
         const data = await request('/api/status', { signal: controller.signal });
         setStatus(data);
-        await reloadFeeds(domain, controller.signal);
+        await Promise.all(['news', 'research'].map(target => reloadFeeds(target, controller.signal)));
       } catch { /* Keep the last successful reading. */ }
     }
     update();
     const timer = setInterval(update, 30000);
     return () => { clearInterval(timer); controller.abort(); };
-  }, [domain]);
+  }, []);
 
   function suggestions(target, signal) {
     return request('/api/suggestions?domain=' + target, { signal })
       .then(data => {
         const rows = data.suggestions.slice(0, 5).map(row => row.text);
-        if (latestDomain.current === target) setNewsPrompts(rows);
+        setPrompts(previous => ({ ...previous, [target]: rows }));
         return rows;
       }).catch(() => []);
   }
   useEffect(() => {
     const controller = new AbortController();
-    suggestions(domain, controller.signal);
-    return () => controller.abort();
-  }, [domain]);
+    const refresh = () => ['news', 'research'].forEach(target => suggestions(target, controller.signal));
+    refresh();
+    const timer = setInterval(refresh, 120000);
+    return () => { clearInterval(timer); controller.abort(); };
+  }, []);
 
   useEffect(() => {
     function shortcuts(event) {
@@ -190,8 +192,8 @@ export default function App() {
 
   async function reshufflePrompts() {
     const rows = await suggestions(domain);
-    if (rows.length && rows.every((row, index) => row === newsPrompts[index])) {
-      setNewsPrompts([...rows.slice(1), rows[0]]);
+    if (rows.length && rows.every((row, index) => row === (prompts[domain] || [])[index])) {
+      setPrompts(previous => ({ ...previous, [domain]: [...rows.slice(1), rows[0]] }));
     }
   }
 
@@ -328,7 +330,8 @@ export default function App() {
   const command = <ChatDock onSend={send} {...{ busy, mode, setMode, sentiment, setSentiment, domain }} />;
   return <>
     <div className="masthead" ref={masthead}>
-      <Header {...{ domain, setDomain: switchDomain, status, sync, refresh, newChat }}
+      <Header {...{ domain, setDomain: switchDomain, status, sync, refresh, newChat, busy }}
+        title={turns.at(-1)?.prompt}
         history={{
           open: history,
           close: () => setHistory(false),
@@ -341,7 +344,7 @@ export default function App() {
       {!landing && <div className="command-row">{command}</div>}
     </div>
     <main className={landing ? 'landing' : 'chat'}>
-      {landing ? <HeroEmptyState domain={domain} /> : <div id="thread" aria-label="Conversation">
+      {landing ? <HeroEmptyState domain={domain} outlets={new Set(visibleFeeds.map(feed => feed.publisher || feed.name)).size} /> : <div id="thread" aria-label="Conversation">
         {turns.length > 1 && <nav className="dossier-timeline" aria-label="Dossier timeline">
           {turns.map((turn, index) => <a key={turn.id} href={'#dossier-' + turn.id}>
             [{String(index + 1).padStart(2, '0')}] {index === 0 ? 'Initial query' : turn.prompt}
@@ -354,7 +357,7 @@ export default function App() {
       </div>}
       {landing && <>
         <div className="command-row landing-command">{command}</div>
-        <SuggestedCarousel prompts={newsPrompts} busy={busy} onSelect={send}
+        <SuggestedCarousel prompts={(prompts[domain] || [])} busy={busy} onSelect={send}
           onReshuffle={reshufflePrompts} />
         <FeedMarquee feeds={visibleFeeds} />
       </>}

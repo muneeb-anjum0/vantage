@@ -1,0 +1,123 @@
+@font-face {
+  font-family: 'Inter Digits';
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  unicode-range: U+0030-0039;
+  font-display: swap;
+  size-adjust: 92%;
+}
+
+@property --canvas { syntax: '<color>'; inherits: true; initial-value: #F4F1EA; }
+@property --surface { syntax: '<color>'; inherits: true; initial-value: #FBF9F5; }
+@property --ink { syntax: '<color>'; inherits: true; initial-value: #111111; }
+@property --accent-dark { syntax: '<color>'; inherits: true; initial-value: #B83B0A; }
+@property --accent-bright { syntax: '<color>'; inherits: true; initial-value: #F76707; }
+@property --grid-dot { syntax: '<color>'; inherits: true; initial-value: rgba(17, 17, 17, .07); }
+
+:root {
+  --display: 'Inter Digits', Silkscreen, monospace;
+  --ui: 'Inter Digits', 'Pixelify Sans Variable', monospace;
+  --number: 'Inter Variable', 'JetBrains Mono Variable', sans-serif;
+  --snap: cubic-bezier(.22, 1, .36, 1);
+  transition: --canvas 260ms var(--snap), --surface 260ms var(--snap), --ink 260ms var(--snap),
+    --accent 260ms var(--snap), --accent-dark 260ms var(--snap), --accent-bright 260ms var(--snap),
+    --accent-soft 260ms var(--snap), --accent-border 260ms var(--snap), --grid-dot 260ms var(--snap);
+}
+.number, .feed-pill small, .history-count, .history-open small, .telemetry-panel dd {
+  font-family: var(--number);
+  font-variant-numeric: tabular-nums;
+}
+.telemetry-panel dt { font-family: var(--reading); font-weight: 600; }
+
+.masthead { top: 12px; z-index: 40; background: transparent; }
+.masthead .topbar {
+  z-index: 40;
+  padding: 0 16px;
+  background: transparent;
+  border: 0;
+  pointer-events: none;
+}
+.masthead .command-row { border: 0; pointer-events: none; }
+.masthead .composer { pointer-events: auto; }
+.header-left, .header-actions, .dossier-readout {
+  pointer-events: auto;
+  min-width: 0;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  padding: 2px 4px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.history-anchor:has(> [aria-expanded=true]) { z-index: 15; }
+.topbar .corpus { isolation: isolate; gap: 0; }
+.topbar .corpus button { width: 76px; }
+.topbar .corpus button:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  transform: none;
+}
+.topbar .corpus .corpus-thumb {
+  display: block;
+  background: var(--accent-dark);
+  border: 0;
+  transform: translate3d(0, 0, 0);
+  transition: transform 260ms var(--snap);
+}
+.topbar .corpus .corpus-thumb[data-domain=research] { transform: translate3d(100%, 0, 0); }
+.topbar .corpus button[aria-pressed=true]:not(:disabled) { color: var(--surface); }
+.dossier-readout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(30vw, 360px);
+  opacity: 0;
+  transform: translateY(-6px);
+  visibility: hidden;
+  transition: opacity 180ms var(--snap), transform 180ms var(--snap), visibility 180ms;
+}
+.dossier-readout[data-visible=true] { opacity: 1; transform: none; visibility: visible; }
+.dossier-readout > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sync-spinner { animation: spin 850ms steps(8) infinite; }
+.gpu-led { width: 5px; height: 5px; background: var(--muted); }
+.gpu-led[data-state=live] { background: var(--accent-dark); }
+.gpu-led[data-state=busy] { background: var(--accent-bright); animation: led-breathe 900ms ease alternate infinite; }
+@keyframes led-breathe { to { opacity: .35; } }
+
+.feed-strip {
+  scroll-behavior: smooth;
+  padding-inline: 12px;
+  mask-image: linear-gradient(to right, transparent, black 12px, black calc(100% - 12px), transparent);
+}
+.topbar button, .topbar summary, .composer button, .suggestion-card, .source-ticket, .history-row {
+  transition: transform 120ms var(--snap), box-shadow 120ms var(--snap),
+    background-color 120ms var(--snap), color 120ms var(--snap), border-color 120ms var(--snap);
+}
+.history-row:hover, .dossier-section:hover { border-color: var(--accent); }
+.telemetry[open] .telemetry-panel, .dossier-section, .hero .theme-enter {
+  animation: deck-enter 160ms var(--snap) both;
+}
+.dossier-section:nth-child(2) { animation-delay: 25ms; }
+.dossier-section:nth-child(3) { animation-delay: 50ms; }
+@keyframes deck-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 900px) { .dossier-readout { display: none; } }
+@media (max-width: 640px) {
+  .masthead .topbar { padding-inline: 5px; }
+  .topbar .corpus button { width: 54px; }
+  .header-left, .header-actions { padding-inline: 2px; }
+}
+@media (max-width: 420px) {
+  .masthead .topbar { padding-inline: 3px; }
+  .topbar .corpus button { width: 36px; }
+  .gpu-led { display: none; }
+}
+@media (max-width: 350px) {
+  .masthead .topbar { flex-wrap: wrap; row-gap: 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sync-spinner, .gpu-led, .dossier-section, .telemetry-panel { animation: none !important; }
+  .feed-strip { scroll-behavior: auto; }
+}

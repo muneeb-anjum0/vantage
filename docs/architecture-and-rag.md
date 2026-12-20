@@ -72,3 +72,18 @@ require a GPU worker with Qwen loaded.
 One Compose project, one PostgreSQL database, and a private Redis instance fit
 the hardware and make backups straightforward. The React application ships
 with the API image. There is no separate frontend runtime or search cluster.
+
+
+## Cases that tested the limits
+
+A paper on traffic control called TRICEPS once showed up in a muscle query.
+Semantic similarity found the acronym, so the worker's relevance review had to
+distinguish the subject. A misspelling of Google pulled in Portuguese coverage
+even though the query was in English. News now checks language before reranking.
+It can still return no evidence when the remaining candidates are weak.
+
+Qwen2.5-3B-Instruct fits our 6 GB GTX 1060 with quantization and CPU offload.
+That budget keeps the stack on this laptop, but synthesis can take a minute
+or more and a repaired draft can still fail grounding. A bare term such as
+`study` has also exposed how sensitive the planner is to its examples.
+A cited brief is a reading aid. Open the source when exact details matter.

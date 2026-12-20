@@ -5,7 +5,7 @@ import httpx
 
 from services.api import db
 from services.api.services.inference import embed_document
-from services.scraper.research import INSERT_STUDY, europe_pmc, harvest, openalex
+from services.scraper.research import INSERT_STUDY, crossref, europe_pmc, harvest, openalex, plos, unique_studies
 from services.shared.corpus import revisions
 from services.api.services.search_cache import client
 from redis import RedisError
@@ -17,11 +17,10 @@ def augment(question):
     async def fetch():
         async def run(provider, topic):
             return (await asyncio.to_thread(harvest, [(provider, topic)], timeout=4))[0]
-        return await asyncio.gather(run(europe_pmc, question), run(openalex, question))
+        return await asyncio.gather(*(run(provider, question) for provider in (europe_pmc, openalex, crossref, plos)))
     batches = asyncio.run(fetch())
-    rows = {row['external_id']: row for batch in reversed(batches) if batch for row in batch}
     inserted = 0
-    for row in rows.values():
+    for row in unique_studies(batches):
         if db.query("SELECT id FROM raw_articles WHERE external_id=%s AND status='done'", (row['external_id'],)):
             continue
         try:

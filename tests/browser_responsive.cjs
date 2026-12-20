@@ -13,13 +13,25 @@ const sections = ['Who Was Involved', 'Sequence Of Events', 'Where It Stands'].m
 async function verify(browser, width, domain) {
   const page = await browser.newPage({ viewport: { width, height: width <= 390 ? 844 : 960 } });
   try {
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => {
+      if (message.type() === 'error' && !message.text().includes('503')) errors.push(message.text());
+    });
     await page.addInitScript(domain => {
       localStorage.setItem('vantage_query_mode', 'summary');
       localStorage.setItem('vantage_domain', domain);
     }, domain);
-    await page.route('**/sources?domain=*', route => route.fulfill({ json: {
-      sources: ['arXiv', 'PubMed', 'OpenAlex', 'Europe PMC'].map((name, id) => ({ id, name, articles: 206, domain })),
-    }}));
+    const fetchedDomains = new Set();
+    await page.route('**/sources?domain=*', route => {
+      const requested = new URL(route.request().url()).searchParams.get('domain');
+      fetchedDomains.add(requested);
+      const names = requested === 'research'
+        ? { arxiv_ai: 'arXiv AI', arxiv_lg: 'arXiv LG', pubmed: 'PubMed', openalex: 'OpenAlex', pmc: 'Europe PMC' }
+        : { bbc: 'BBC', pbs: 'PBS', guardian: 'The Guardian', dawn: 'Dawn' };
+      return route.fulfill({ json: { sources: Object.entries(names)
+        .map(([id, name]) => ({ id, name, articles: 206, domain: requested })) } });
+    });
     await page.route('**/api/status', route => route.fulfill({ json: { news_count: 10, research_count: 4 } }));
     await page.route('**/api/suggestions?*', route => route.fulfill({ json: { suggestions: [{ text: 'What is new?' }] } }));
     let retry = true;
@@ -69,7 +81,12 @@ async function verify(browser, width, domain) {
     await page.goto(process.env.LIVE_API_URL || 'http://192.168.100.10:8000');
     await page.getByRole('heading', {name: 'Vantage', exact: true}).waitFor();
     await page.locator('.feed-strip .feed-pill').first().waitFor();
-    await page.waitForFunction(domain => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === (domain === 'news' ? 'rgb(217, 72, 15)' : 'rgb(15, 118, 110)'), domain);
+    await page.waitForFunction(domain => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === (domain === 'news' ? 'rgb(217, 72, 15)' : 'rgb(15, 118, 110)')
+      && getComputedStyle(document.body).backgroundColor === (domain === 'news' ? 'rgb(244, 241, 234)' : 'rgb(238, 241, 244)'), domain);
+    assert.equal(await page.locator('.topbar').evaluate(node => getComputedStyle(node).borderBottomWidth), '0px');
+    assert.match(await page.locator('.feed-pill small').first().evaluate(node => getComputedStyle(node).fontFamily), /Inter/);
+    assert.deepEqual([...fetchedDomains].sort(), ['news', 'research']);
+    if (domain === 'research') assert.match(await page.locator('.feed-pill').first().innerText(), /arXiv\s+412/);
     const palette = await page.evaluate(async () => {
       const fonts = ['Silkscreen', 'Pixelify Sans Variable', 'JetBrains Mono Variable'];
       const loaded = await Promise.all(fonts.map(async font => (await document.fonts.load('14px "' + font + '"')).length));
@@ -137,7 +154,7 @@ async function verify(browser, width, domain) {
         return node.contains(target) && scrolled;
       }), 'History must scroll and sit above the masthead');
       await bounds();
-      await page.screenshot({ path: '/tmp/vantage-history-' + domain + '-' + width + '-' + view + '.png' });
+      await page.screenshot({ path: '/tmp/vantage-polish-' + domain + '-' + width + '-' + view + '.png' });
     }
     await page.keyboard.press('Control+k');
     await inspectHistory('landing');
@@ -303,6 +320,7 @@ async function verify(browser, width, domain) {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await page.waitForFunction(() => window.scrollY > 0);
+    if (width > 900) await page.locator('.dossier-readout[data-visible=true]').waitFor();
     await history.click();
     await inspectHistory('dossier');
     assert.equal(await panel.locator('.history-row[data-active=true] .history-open strong').innerText(), 'Current dossier');
@@ -315,12 +333,15 @@ async function verify(browser, width, domain) {
     await history.click();
     await panel.waitFor();
     const other = domain === 'news' ? 'Research' : 'News';
+    const header = await page.locator('.topbar').elementHandle();
     await page.getByRole('button', { name: other, exact: true }).click();
     await closed();
+    assert(await header.evaluate(node => node === document.querySelector('.topbar')));
     await history.click();
     await page.getByRole('region', { name: other + ' History' }).getByText('No saved dossiers yet').waitFor();
     await page.getByRole('button', { name: '+ New', exact: true }).click();
     await closed();
+    assert.deepEqual(errors, []);
     console.log(domain + ' ' + width + ': masthead, fonts, source strip, continuous SVG orbit, Retry and anchored History passed');
   } finally {
     await page.close();

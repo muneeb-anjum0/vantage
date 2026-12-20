@@ -41,6 +41,7 @@ feeds:
   rate_limit_seconds: 1.0
   headers_profile: standard
 - id: arstechnica
+  publisher: Ars Technica
   name: Ars Technica
   short_name: Ars Technica
   urls:
@@ -102,6 +103,7 @@ feeds:
   rate_limit_seconds: 1.0
   headers_profile: standard
 - id: dawn
+  publisher: Dawn
   name: Dawn
   short_name: Dawn
   domain: news
@@ -162,6 +164,7 @@ feeds:
   rate_limit_seconds: 1.0
   headers_profile: browser
 - id: bbc_world
+  publisher: BBC
   name: BBC World
   short_name: BBC World
   domain: news
@@ -232,6 +235,7 @@ feeds:
   rate_limit_seconds: 1.0
   headers_profile: standard
 - id: bbc_sport
+  publisher: BBC
   name: BBC Sport
   short_name: BBC Sport
   domain: news
@@ -242,6 +246,7 @@ feeds:
   rate_limit_seconds: 1.0
   headers_profile: standard
 - id: dawn_sport
+  publisher: Dawn
   name: Dawn Sport
   short_name: Dawn Sport
   domain: news
@@ -308,6 +313,7 @@ feeds:
   enabled: true
   rate_limit_seconds: 1.0
 - id: bbc_tech
+  publisher: BBC
   name: BBC Technology
   short_name: BBC Technology
   domain: news
@@ -360,7 +366,7 @@ feeds:
   short_name: The Guardian
   domain: news
   category: World
-  urls: ["https://www.theguardian.com/world/rss"]
+  urls: ["https://www.theguardian.com/world/rss", "https://www.theguardian.com/technology/rss"]
   enabled: true
   rate_limit_seconds: 1.0
 - id: dw
@@ -436,6 +442,7 @@ feeds:
   enabled: true
   rate_limit_seconds: 1.0
 - id: ars_science
+  publisher: Ars Technica
   name: Ars Technica Science
   short_name: Ars Technica Science
   domain: news
@@ -473,5 +480,163 @@ feeds:
   domain: research
   category: Research
   urls: [https://rss.arxiv.org/rss/q-bio]
+  enabled: true
+  rate_limit_seconds: 3.0
+- id: pbs_newshour
+  name: PBS NewsHour
+  domain: news
+  category: World
+  urls: ["https://www.pbs.org/newshour/feeds/rss/headlines"]
+  enabled: true
+  rate_limit_seconds: 2.0
+- id: japan_times
+  name: Japan Times
+  domain: news
+  category: World
+  urls: ["https://www.japantimes.co.jp/feed/"]
+  enabled: true
+  rate_limit_seconds: 2.0
+- id: bleepingcomputer
+  name: BleepingComputer
+  domain: news
+  category: Tech
+  urls: ["https://www.bleepingcomputer.com/feed/"]
+  enabled: true
+  rate_limit_seconds: 2.0
+- id: krebs_on_security
+  name: Krebs on Security
+  domain: news
+  category: Tech
+  urls: ["https://krebsonsecurity.com/feed/"]
+  enabled: true
+  rate_limit_seconds: 2.0
+- id: hackernoon
+  name: HackerNoon
+  domain: news
+  category: Tech
+  urls: ["https://hackernoon.com/feed"]
+  enabled: true
+  rate_limit_seconds: 2.0
+- id: infoq
+  name: InfoQ
+  domain: news
+  category: Tech
+  urls: ["https://feed.infoq.com/"]
+  enabled: true
+  rate_limit_seconds: 2.0
+- id: simon_willison
+  name: Simon Willison
+  domain: news
+  category: Tech
+  urls: ["https://simonwillison.net/atom/everything/"]
+  enabled: true
+  rate_limit_seconds: 2.0
+- id: openai
+  name: OpenAI
+  domain: news
+  category: Tech
+  urls: ["https://openai.com/news/rss.xml"]
+  enabled: true
+  rate_limit_seconds: 2.0
+- id: google_deepmind
+  name: Google DeepMind
+  domain: news
+  category: Tech
+  urls: ["https://deepmind.google/blog/rss.xml"]
+  enabled: true
+  rate_limit_seconds: 2.0
+- id: google_ai
+  name: Google AI
+  domain: news
+  category: Tech
+  urls: ["https://blog.google/innovation-and-ai/technology/ai/rss/"]
+  enabled: true
+  rate_limit_seconds: 2.0
+- id: ieee_spectrum
+  name: IEEE Spectrum
+  domain: news
+  category: Tech
+  urls: ["https://spectrum.ieee.org/feeds/feed.rss"]
+  enabled: true
+  rate_limit_seconds: 2.0
+- id: tom_s_hardware
+  name: Tom’s Hardware
+  domain: news
+  category: Tech
+  urls: ["https://www.tomshardware.com/feeds/all"]
+  enabled: true
+  rate_limit_seconds: 2.0
+- id: phoronix
+  name: Phoronix
+  domain: news
+  category: Tech
+  urls: ["https://www.phoronix.com/rss.php"]
+  enabled: true
+  rate_limit_seconds: 2.0
+- id: lwn_net
+  name: LWN.net
+  domain: news
+  category: Tech
+  urls: ["https://lwn.net/headlines/rss"]
+  enabled: true
+  rate_limit_seconds: 2.0
+- id: quanta_magazine
+  name: Quanta Magazine
+  domain: news
+  category: Science
+  urls: ["https://www.quantamagazine.org/feed/"]
+  enabled: true
+  rate_limit_seconds: 2.0
+- id: mit_news
+  name: MIT News
+  domain: news
+  category: Science
+  urls: ["https://news.mit.edu/rss/feed"]
+  enabled: true
+  rate_limit_seconds: 2.0
+- id: the_conversation
+  name: The Conversation
+  domain: news
+  category: Science
+  urls: ["https://theconversation.com/us/articles.atom"]
+  enabled: true
+  rate_limit_seconds: 2.0
+- id: schneier_on_security
+  name: Schneier on Security
+  domain: news
+  category: Tech
+  urls: ["https://www.schneier.com/feed/atom/"]
+  enabled: true
+  rate_limit_seconds: 2.0
+- id: arxiv_cs_cv
+  name: arXiv cs.CV
+  short_name: arXiv
+  domain: research
+  category: Research
+  urls: ["https://export.arxiv.org/api/query?search_query=cat%3Acs.CV&max_results=4"]
+  enabled: true
+  rate_limit_seconds: 3.0
+- id: arxiv_cs_se
+  name: arXiv cs.SE
+  short_name: arXiv
+  domain: research
+  category: Research
+  urls: ["https://export.arxiv.org/api/query?search_query=cat%3Acs.SE&max_results=4"]
+  enabled: true
+  rate_limit_seconds: 3.0
+- id: arxiv_cs_cr
+  name: arXiv cs.CR
+  short_name: arXiv
+  domain: research
+  category: Research
+  urls: ["https://export.arxiv.org/api/query?search_query=cat%3Acs.CR&max_results=4"]
+  enabled: true
+  rate_limit_seconds: 3.0
+- id: arxiv_stat_ml
+  name: arXiv stat.ML
+  short_name: arXiv
+  domain: research
+  category: Research
+  urls: ["https://export.arxiv.org/api/query?search_query=cat%3Astat.ML&max_results=4"]
   enabled: true
   rate_limit_seconds: 3.0

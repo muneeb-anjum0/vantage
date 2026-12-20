@@ -1,7 +1,12 @@
 .env
+.env.*
+!.env.example
 __pycache__/
 .pytest_cache/
 .venv/
 
 frontend/node_modules/
 services/api/static/dist/
+*.log
+*.jsonl
+eval-results/
