@@ -3,7 +3,12 @@ export async function request(path, { method = 'GET', body, signal } = {}) {
     method, signal,
     ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   });
-  if (!response.ok) throw new Error('Request failed (' + response.status + ').');
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    const detail = payload?.detail;
+    throw new Error(detail?.message || (typeof detail === 'string' && detail)
+      || 'Vantage could not complete this request. Try again in a moment.');
+  }
   return response.status === 204 ? null : response.json();
 }
 

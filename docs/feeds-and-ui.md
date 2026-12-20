@@ -19,7 +19,7 @@ publication metadata help identify each source.
 
 ## React interface
 
-News uses Daylight Emerald. Research uses Cobalt Blue. The header switches
+News uses Signal Press, with orange ink accents on newsprint. Research uses Lab Terminal, with teal accents on archival stone. The header switches
 the corpus and the theme together, and remembers the choice after reload.
 The Vantage landing screen shows suggested prompts and two opposing rows of
 source badges with live counts. The News suggestions come from the story radar.
@@ -47,8 +47,8 @@ Qwen rewrites casual questions into a search phrase while the original
 question stays visible. Source links show publisher names, even when
 several articles come from one outlet.
 
-The composer uses the upstream [React Bits Electric Border](https://www.reactbits.dev/animations/electric-border)
-with a persistent WebGL2 canvas. The [upstream license](../frontend/src/components/ReactBits-LICENSE.txt)
-ships with the component. Reduced motion hides the canvas and preserves the
-regular focus ring. Refresh reports the number of new documents. RSS failures
-are listed under `scraper.feed_failures` in telemetry.
+The command bar pins under the header during a dossier. AI Brief uses a 2D canvas to draw stepped pixel packets around the solid
+frame. Reduced motion keeps one static frame. Research
+sources fit in one strip, and the News strip can scroll horizontally.
+Refresh reports the number of new documents. RSS failures appear under
+`scraper.feed_failures` in telemetry.

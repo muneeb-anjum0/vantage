@@ -45,8 +45,7 @@ export default function App() {
   const refreshPending = useRef(false);
   const latestDomain = useRef(domain);
   const end = useRef(null);
-  const dock = useRef(null);
-  const dockOrigin = useRef(null);
+  const masthead = useRef(null);
   const landing = messages.length === 0;
 
   useEffect(() => {
@@ -108,28 +107,17 @@ export default function App() {
   }, []);
 
   useLayoutEffect(() => {
-    if (!dock.current) return;
-    const observer = new ResizeObserver(entries => {
-      document.documentElement.style.setProperty('--dock-clearance', (entries[0].target.offsetHeight + 104) + 'px');
+    const header = masthead.current;
+    const observer = new ResizeObserver(() => {
+      document.documentElement.style.setProperty('--masthead-height', header.offsetHeight + 'px');
     });
-    observer.observe(dock.current);
+    observer.observe(header);
     return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
     if (messages.length) end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
   }, [messages.length]);
-
-  useLayoutEffect(() => {
-    const origin = dockOrigin.current;
-    dockOrigin.current = null;
-    if (landing || !origin || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const destination = dock.current.getBoundingClientRect();
-    dock.current.animate([
-      { transform: 'translate3d(0,' + (origin.top - destination.top) + 'px,0)' },
-      { transform: 'translate3d(0,0,0)' },
-    ], { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
-  }, [landing]);
 
   function useThread(value, target = domain) {
     setThread(value);
@@ -248,18 +236,19 @@ export default function App() {
     }
   }, [domain]);
 
-  async function send(prompt) {
+  async function send(prompt, retryId) {
     if (active.current) return;
-    if (landing) dockOrigin.current = dock.current.getBoundingClientRect();
     const controller = new AbortController();
     active.current = controller;
     const { signal } = controller;
-    const id = turnId();
+    const id = retryId || turnId();
     const answerId = id + '-answer';
     const start = performance.now();
     setBusy(true);
-    setMessages(previous => [...previous, { id, role: 'user', content: prompt },
-      { id: answerId, role: 'assistant', pending: true }]);
+    const pending = { id: answerId, role: 'assistant', pending: true };
+    setMessages(previous => retryId
+      ? previous.map(message => message.id === answerId ? pending : message)
+      : [...previous, { id, role: 'user', content: prompt }, pending]);
     function show(payload, content) {
       if (!signal.aborted) setMessages(previous => previous.map(message => message.id === answerId
         ? { ...message, pending: false, payload, content } : message));
@@ -269,6 +258,7 @@ export default function App() {
       if (thread) params.set('thread_id', thread);
       if (domain === 'news' && sentiment) params.set('sentiment', sentiment);
       const data = await request('/api/search?' + params, { signal });
+      if (data.summary_error) throw new Error(data.summary_error.message);
       const fallback = {
         domain, mode: 'instant', articles: data.articles, briefing: data.briefing, consensus: data.evidence?.consensus,
         message: data.message, bridge: data.suggested_domain, count: data.suggested_count, prompt, visuals: data.briefing.visuals,
@@ -300,14 +290,14 @@ export default function App() {
         } catch (error) {
           if (signal.aborted) return;
         }
-        if (!completed) result = { ...fallback, note: 'AI Brief did not complete. Showing the retrieved evidence.' };
+        if (!completed) throw new Error('AI Brief could not finish. Try the question again.');
       }
       if (signal.aborted) return;
       if (!data.stream_url && mode === 'summary' && data.articles.length) {
         result = { ...result, note: 'AI Brief is unavailable. Showing the retrieved evidence.' };
       }
       show(result);
-      const content = result.message || [result.lead, ...result.sections.flatMap(section => section.paragraphs || [{ prose: section.body }])].filter(Boolean)
+      const content = result.message || [result.lead, ...result.sections.flatMap(section => section.paragraphs || (section.bullets || [section.body]).map(prose => ({ prose })))].filter(Boolean)
         .map(paragraph => paragraph.prose || paragraph.claim || '').join('\n');
       try {
         const record = await request('/api/threads', { method: 'POST', signal,
@@ -317,7 +307,7 @@ export default function App() {
         if (!signal.aborted) show({ ...result, note: [result.note, 'Could not save this turn to History.'].filter(Boolean).join(' ') });
       }
     } catch (error) {
-      show(undefined, error.message);
+      show({ error: true, message: error.message });
     } finally {
       if (active.current === controller) {
         active.current = null;
@@ -328,8 +318,12 @@ export default function App() {
 
   const turns = dossierTurns(messages);
   const visibleFeeds = feeds.filter(feed => (feed.domain || 'news') === domain);
+  const command = <ChatDock onSend={send} {...{ busy, mode, setMode, sentiment, setSentiment, domain }} />;
   return <>
+    <div className="masthead" ref={masthead}>
     <Header {...{ domain, setDomain: switchDomain, status, sync, refresh, newChat }} openHistory={() => setHistory(true)} openTrends={() => setTrends(true)} />
+      {!landing && <div className="command-row">{command}</div>}
+    </div>
     <main className={landing ? 'landing' : 'chat'}>
       {landing ? <HeroEmptyState domain={domain} /> : <div id="thread" aria-label="Conversation">
         {turns.length > 1 && <nav className="dossier-timeline" aria-label="Dossier timeline">
@@ -338,13 +332,12 @@ export default function App() {
           </a>)}
         </nav>}
         {turns.map((turn, index) => <ResponseCard key={turn.id} turn={turn} index={index}
-          item={turn.answer || { pending: true }} onSwitch={bridge} feeds={feeds} />)}
+          item={turn.answer || { pending: true }} onSwitch={bridge} feeds={feeds} busy={busy}
+          onRetry={() => send(turn.prompt, turn.id)} />)}
         <div ref={end} />
       </div>}
-      <div className="dock" ref={dock}>
-        <ChatDock onSend={send} {...{ busy, mode, setMode, sentiment, setSentiment, domain }} />
-      </div>
       {landing && <>
+        <div className="command-row landing-command">{command}</div>
         <SuggestedCarousel prompts={newsPrompts} busy={busy} onSelect={send}
           onReshuffle={reshufflePrompts} />
         <FeedMarquee feeds={visibleFeeds} />

@@ -1,41 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import ElectricBorder from './ElectricBorder.jsx';
+import PixelCommandBorder from './PixelCommandBorder.jsx';
 
 const perspectives = [['', 'All perspectives'], ['positive', 'Positive'], ['neutral', 'Neutral'], ['negative', 'Negative']];
 
 export default function ChatDock({ onSend, busy, mode, setMode, sentiment, setSentiment, domain }) {
-  const targetColor = domain === 'research' ? '#2563EB' : '#059669';
-  const [color, setColor] = useState(targetColor);
-  const previousColor = useRef(targetColor);
-  useEffect(() => {
-    const start = performance.now();
-    const rgb = hex => [1, 3, 5].map(offset => parseInt(hex.slice(offset, offset + 2), 16));
-    const from = rgb(previousColor.current);
-    const to = rgb(targetColor);
-    let frame;
-    function paint(now) {
-      const progress = Math.min(1, (now - start) / 350);
-      const weight = 1 - (1 - progress) ** 3;
-      const next = '#' + to.map((channel, index) =>
-        Math.round(from[index] + weight * (channel - from[index])).toString(16).padStart(2, '0')).join('');
-      previousColor.current = next;
-      setColor(next);
-      if (progress < 1) frame = requestAnimationFrame(paint);
-    }
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      previousColor.current = targetColor;
-      setColor(targetColor);
-    } else if (previousColor.current !== targetColor) {
-      frame = requestAnimationFrame(paint);
-    }
-    return () => cancelAnimationFrame(frame);
-  }, [targetColor]);
   const [value, setValue] = useState('');
+  const [focused, setFocused] = useState(false);
   const textarea = useRef(null);
   const menu = useRef(null);
   useEffect(() => {
     textarea.current.style.height = 'auto';
-    textarea.current.style.height = Math.min(140, textarea.current.scrollHeight) + 'px';
+    textarea.current.style.height = Math.min(76, textarea.current.scrollHeight) + 'px';
   }, [value]);
   useEffect(() => {
     const dismiss = event => {
@@ -55,14 +30,12 @@ export default function ChatDock({ onSend, busy, mode, setMode, sentiment, setSe
       setValue('');
     }
   }
-  return <ElectricBorder theme="light" borderRadius={2} thickness={1.5} strands={3} speed={1}
-    chaos={0.5} spread={0.6} arcs={1} flicker={0.5} interactive={false}
-    active={mode === 'summary'} color={color}>
+  return <PixelCommandBorder active={mode === 'summary'} {...{ domain, focused, busy }}>
     <form id="composer" className="composer" data-mode={mode} onSubmit={submit}>
     <label className="terminal-prefix" htmlFor="question">VANTAGE://{domain.toUpperCase()} &gt;</label>
     <div className="question-field">
     <textarea id="question" ref={textarea} rows={1} maxLength={1000} value={value}
-      aria-label="Your question"
+      aria-label="Your question" onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
       onChange={event => setValue(event.target.value)}
       onKeyDown={event => {
         if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) submit(event);
@@ -88,5 +61,5 @@ export default function ChatDock({ onSend, busy, mode, setMode, sentiment, setSe
       </button>
     </div>
     </form>
-  </ElectricBorder>;
+  </PixelCommandBorder>;
 }

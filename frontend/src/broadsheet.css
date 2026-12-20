@@ -1,10 +1,17 @@
+/* Signal Press is the default. Lab Terminal overrides the same surface roles. */
 :root {
-  --canvas: #f4f7f5;
-  --ink: #09090b;
-  --muted: #38463e;
-  --line: #a6b8af;
-  --accent-dark: #047857;
-  --accent-shadow: #05966942;
+  --canvas: #F4F1EA;
+  --surface: #FBF9F5;
+  --ink: #111111;
+  --muted: #4A463E;
+  --line: #111111;
+  --accent: #D9480F;
+  --accent-bright: #F76707;
+  --accent-dark: #B83B0A;
+  --accent-soft: #FFF1E6;
+  --accent-border: #D9480F;
+  --accent-shadow: var(--ink);
+  --grid-dot: rgba(17, 17, 17, .07);
   --display: Silkscreen, monospace;
   --ui: 'Pixelify Sans Variable', monospace;
   --reading: 'JetBrains Mono Variable', monospace;
@@ -12,22 +19,27 @@
   font-variant-numeric: tabular-nums;
 }
 :root[data-domain="research"] {
-  --canvas: #f2f6fc;
-  --muted: #3b4961;
-  --line: #a7b6cb;
-  --accent: #2563eb;
-  --accent-dark: #1d4ed8;
-  --accent-shadow: #2563eb42;
+  --canvas: #EEF1F4;
+  --surface: #F8FAFC;
+  --ink: #0F172A;
+  --muted: #475569;
+  --line: #0F172A;
+  --accent: #0F766E;
+  --accent-bright: #14B8A6;
+  --accent-dark: #115E59;
+  --accent-soft: #E6F7F5;
+  --accent-border: #0F766E;
+  --grid-dot: rgba(15, 23, 42, .07);
 }
 body {
   background-color: var(--canvas);
-  background-image: radial-gradient(color-mix(in srgb, var(--accent) 24%, transparent) .7px, transparent .7px);
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 .quiet, .segmented, .segmented button, .mode-thumb, .corpus-thumb, .suggestion-card, .source-pill,
 .mode-pill, .telemetry-panel, .perspective-menu, .vault-row, #vault-search, .dialog,
 dialog, .composer, #send, .sync-note, .perspective-menu button {
-  border-radius: 2px;
+  border-radius: 0;
 }
 .topbar {
   display: flex;
@@ -63,6 +75,7 @@ dialog, .composer, #send, .sync-note, .perspective-menu button {
 .sync-note { border: 1px solid var(--accent); }
 .landing { background: transparent; }
 .hero h1 {
+  color: var(--accent-dark);
   font-family: var(--display);
   font-size: clamp(38px, 10vw, 108px);
   letter-spacing: -.055em;
@@ -97,39 +110,33 @@ dialog, .composer, #send, .sync-note, .perspective-menu button {
   color: var(--accent-dark);
 }
 .chat { width: min(100%, 1240px); padding-inline: clamp(12px, 3vw, 36px); }
-.chat .dock {
-  padding-top: 6px;
-  padding-bottom: max(64px, env(safe-area-inset-bottom));
-  background: var(--canvas);
-  backdrop-filter: none;
-}
-.dossier { scroll-margin-top: 58px; }
+.dossier { scroll-margin-top: calc(var(--masthead-height, 112px) + 12px); }
 .dossier-header {
   padding: 13px clamp(10px, 2.5vw, 28px);
   background: var(--ink);
-  color: #fff;
-  border-top: 3px solid var(--accent);
+  color: var(--surface);
+  border-top: 3px solid var(--accent-bright);
 }
-.dossier-kicker { font-size: 11px; color: var(--accent-border); }
+.dossier-kicker { font-size: 11px; color: var(--accent-bright); }
 .dossier-header h2 {
   margin: 5px 0 8px;
   font: 700 clamp(24px, 4.4vw, 50px)/1 var(--ui);
   overflow-wrap: anywhere;
 }
 .response-meta { font: 400 13px var(--ui); color: #e0e7e4; text-transform: uppercase; }
-.mode-pill { color: var(--ink); background: var(--accent-soft); border-color: var(--accent-border); }
-.block-meter { font-size: 13px; color: #fff; }
-.block-meter > span { color: var(--accent-border); }
+.mode-pill { color: var(--ink); background: var(--accent-soft); border-color: var(--accent-bright); }
+.block-meter { font-size: 13px; color: var(--surface); }
+.block-meter > span { color: var(--accent-bright); }
 .dossier .executive-lead, .dossier .dossier-section, .answer-sources {
   min-width: 0;
   margin: 0;
   padding: clamp(12px, 2.2vw, 25px);
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--ink);
   box-shadow: 4px 4px 0 var(--accent-shadow);
 }
 .dossier .executive-lead { margin: 16px 0; border-left: 5px solid var(--accent); }
-.dossier p { font: 400 14px/1.7 var(--reading); color: var(--ink); margin-bottom: 0; }
+.dossier p { font: 400 14px/1.6 var(--reading); max-width: 68ch; color: var(--ink); margin-bottom: 0; }
 .dossier .briefing-heading { margin: 0; color: var(--accent-dark); letter-spacing: .01em; }
 .dossier-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 16px 0; }
 .dossier-grid[data-count="1"] > :first-child, .dossier-grid[data-count="3"] > :first-child { grid-column: 1 / -1; }
@@ -148,15 +155,15 @@ dialog, .composer, #send, .sync-note, .perspective-menu button {
   text-transform: uppercase;
   border: 1px solid var(--line);
   padding: 4px 8px;
-  background: #fff;
+  background: var(--surface);
   color: var(--accent-dark);
 }
-.dossier .terminal-status { color: var(--accent-dark); background: #fff; border: 1px solid var(--line); padding: 10px; }
+.dossier .terminal-status { color: var(--accent-dark); background: var(--surface); border: 1px solid var(--line); padding: 10px; }
 .terminal-status > span { animation: block-cursor 900ms steps(2, jump-none) infinite; }
 @keyframes block-cursor { 50% { opacity: 0; } }
 .dialog, .vault, .telemetry-panel, .perspective-menu {
-  border-radius: 2px;
-  background: #fff;
+  border-radius: 0;
+  background: var(--surface);
   box-shadow: 4px 4px 0 var(--accent-shadow);
 }
 .vault-row:hover, .vault-row:focus-within, .vault-row[data-active=true] { box-shadow: 2px 2px 0 var(--accent-shadow); }
@@ -166,7 +173,6 @@ dialog, .composer, #send, .sync-note, .perspective-menu button {
 @media (max-width: 520px) {
   .topbar .quiet, .topbar .corpus button { font-size: 10px; }
   .gpu-live { display: none; }
-  .chat .dock, .landing > .dock { width: calc(100% - 128px); }
   .composer-controls { grid-template-columns: minmax(0, 1fr); justify-items: start; }
   .composer-controls #send { grid-area: auto; justify-self: end; }
 }
@@ -175,8 +181,8 @@ dialog, .composer, #send, .sync-note, .perspective-menu button {
 }
 #thread-vault {
   border: 1px solid var(--ink);
-  border-radius: 2px;
-  background: #fff;
+  border-radius: 0;
+  background: var(--surface);
   box-shadow: 6px 6px 0 var(--accent-shadow);
 }
 #history-title { font-family: var(--display); }
@@ -186,16 +192,114 @@ dialog, .composer, #send, .sync-note, .perspective-menu button {
 }
 @media (max-width: 420px) {
   .topbar { gap: 2px; padding-inline: 3px; }
-  .topbar .corpus button { width: 41px; padding: 0 1px; }
+  .topbar .corpus button { width: 36px; padding: 0 1px; }
   .topbar .quiet, .topbar .telemetry > summary { padding-inline: 2px; }
   .topbar .quiet, .topbar .corpus button { font-size: 9px; }
   .header-left, .header-actions { gap: 2px; }
 }
 .status-cursor { animation: block-cursor 900ms steps(2, jump-none) infinite; }
-/* Keep the canvas width stable while the command bar moves out of the landing grid. */
-.landing > .dock { width: min(calc(100vw - 128px), 778px); }
 .feed-pill, .perspectives > summary, .depth-visual, .vault-row input, .trend-segments, .trend-bars span {
-  border-radius: 2px;
+  border-radius: 0;
 }
 .feed-directory h2, .vault-list h3, .modal-heading h2 { font-family: var(--display); }
 .feed-pill small, .telemetry-panel dd, kbd { font-family: var(--ui); }
+.masthead { position: sticky; top: 0; z-index: 5; background: var(--canvas); }
+.masthead .topbar { position: relative; }
+.command-row { padding: 16px clamp(18px, 2vw, 28px) 17px; }
+.landing-command { width: min(100%, 900px); padding: 9px 4px 9px; }
+.landing { min-height: calc(100svh - var(--masthead-height, 44px)); }
+.masthead .command-row { border-bottom: 1px solid var(--ink); }
+.composer, .composer:focus-within, .composer[data-mode=summary] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 3px solid var(--ink);
+  padding: 5px 7px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.pixel-command-frame { position: relative; }
+.pixel-command-border {
+  position: absolute;
+  inset: -16px auto auto -16px;
+  pointer-events: none;
+  image-rendering: pixelated;
+  z-index: 1;
+}
+.terminal-prefix { flex: none; margin: 0; white-space: nowrap; }
+.question-field { flex: 1 1 auto; min-width: 0; }
+.composer textarea { min-height: 32px; padding: 5px 6px; }
+.question-placeholder { inset: 5px 6px auto; }
+.composer-controls { display: flex; flex: 0 0 auto; gap: 7px; }
+.composer-controls .segmented { height: 33px; }
+.composer-controls .mode-thumb { height: 25px; }
+.composer-controls #send, .composer-controls .perspectives > summary { min-height: 32px; height: 32px; margin: 0; }
+.composer-controls #send { flex-basis: auto; }
+.feed-directory { width: min(100%, 900px); margin: 0; }
+.feed-directory h2 { margin: 0 0 4px; }
+.feed-strip {
+  display: flex;
+  gap: 4px;
+  width: max-content;
+  max-width: 100%;
+  margin-inline: auto;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.feed-pill { flex: none; padding: 2px 5px; color: var(--ink); }
+.feed-pill small { color: var(--accent-dark); }
+.fact-bullets { margin: 8px 0 0; padding-inline-start: 1.4em; list-style-type: square; }
+.fact-bullets li::marker { color: var(--accent-dark); }
+.fact-bullets p { margin: 4px 0; }
+.dossier .deck-error { padding: 14px; border: 2px solid var(--ink); background: var(--accent-soft); }
+.deck-error button { margin-block: 12px 4px; }
+.deck-error p { color: var(--ink); }
+.dossier .block-meter { color: var(--surface); }
+.mode-pill, .vault-mode, .segmented button[aria-pressed=true], .telemetry-panel dd,
+.suggestion-carousel .reshuffle, .sync-note, .modal-heading h2 { color: var(--accent-dark); }
+#vault-search { background: var(--surface); }
+:where(button, summary, .source-ticket, .dossier-timeline a):focus-visible {
+  outline: 2px solid var(--accent-dark);
+  outline-offset: 3px;
+}
+:is(button, summary, .source-ticket, .dossier-timeline a):not(:disabled) {
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  box-shadow: 3px 3px 0 var(--ink);
+  transition: transform 80ms steps(2), box-shadow 80ms steps(2), background-color 80ms steps(2), color 80ms steps(2);
+}
+:is(.topbar, .composer, .suggestion-carousel, .dossier, dialog) :is(button, summary, .source-ticket, .dossier-timeline a):not(:disabled):hover,
+.dossier-timeline a:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 var(--ink);
+  border-color: var(--accent-dark);
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+:is(.topbar, .composer, .suggestion-carousel, .dossier, dialog) :is(button, summary, .source-ticket, .dossier-timeline a):not(:disabled):active,
+.dossier-timeline a:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+.segmented { gap: 4px; background: var(--surface); padding: 0; border: none; }
+.segmented :is(.mode-thumb, .corpus-thumb) { display: none; }
+.segmented button[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent-dark); }
+#send:not(:disabled) { color: var(--surface); background: var(--ink); }
+#send:not(:disabled):hover { background: var(--accent-dark); color: var(--surface); }
+.suggestion-window { padding: 4px 4px 6px; mask-image: none; }
+@media (max-width: 768px) {
+  .composer { flex-wrap: wrap; }
+  .composer-controls { flex-basis: 100%; }
+  .composer-controls #send { margin-inline-start: auto; }
+}
+@media (max-width: 420px) {
+  .composer-controls .mode-switch button { width: 57px; }
+  .composer-controls { gap: 6px; }
+}
+@media (max-width: 420px) {
+  .composer-controls { min-width: 0; }
+  .composer-controls .perspectives > summary { padding-inline: 4px; }
+  .composer-controls .mode-switch button { width: 53px; }
+  #send { min-width: 47px; padding-inline: 4px; }
+}
+.masthead .perspective-menu { bottom: auto; top: calc(100% + 6px); }
+.dossier-header .response-meta { flex-wrap: wrap; overflow: visible; white-space: normal; }

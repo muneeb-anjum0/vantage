@@ -24,7 +24,7 @@ def test_production_bundle_and_spa_routes():
     assert 'Peer-reviewed sports science' in bundle.text
     assert 'Real-time regional & tech news intelligence' in bundle.text
     stylesheet = client.get(css).text.lower()
-    for token in ('#059669', '#10b981', '#ecfdf5', '#a7f3d0', '#1d4ed8', '#2563eb', '#eff6ff', '#bfdbfe'):
+    for token in ('#f4f1ea', '#fbf9f5', '#d9480f', '#fff1e6', '#eef1f4', '#f8fafc', '#0f766e', '#e6f7f5'):
         assert token in stylesheet
     assert client.get('/conversation/example', headers={'Accept': 'text/html'}).text == page.text
     assert client.get('/api/missing', headers={'Accept': 'text/html'}).status_code == 404
@@ -50,22 +50,22 @@ def test_research_sources_are_scoped(monkeypatch):
     assert next(feed for feed in response['sources'] if feed['id'] == 'pubmed')['articles'] == 8
 
 
-def test_built_border_contains_webgl2_and_persistent_canvas():
+def test_built_border_uses_pixel_canvas_without_webgl():
     client = TestClient(app)
     html = BeautifulSoup(client.get('/').text, 'html.parser')
     bundle = client.get(html.select_one('script[type=module]')['src']).text
-    assert 'webgl2' in bundle and 'electric-border__canvas' in bundle and 'webglcontextrestored' in bundle
+    assert 'webgl2' not in bundle and 'electric-border__canvas' not in bundle
+    css = client.get(html.select_one('link[rel=stylesheet]')['href']).text
+    assert 'pixel-command-border' in bundle
+    assert 'image-rendering:pixelated' in css
+    assert 'perimeter-scan' not in css
 
 
-def test_domain_scoped_history_and_noninteractive_electric_border():
-    source = (ROOT / 'frontend/src/components/ChatDock.jsx').read_text()
-    border = (ROOT / 'frontend/src/components/ElectricBorder.jsx').read_text()
+def test_domain_scoped_history():
     app = (ROOT / 'frontend/src/App.jsx').read_text()
     vault = (ROOT / 'frontend/src/components/ThreadVaultModal.jsx').read_text()
     migration = (ROOT / 'infra/sql/migrations/005_chat_thread_domains.sql').read_text()
     routes = (ROOT / 'services/api/routes/threads.py').read_text()
-    assert 'interactive={false}' in source
-    assert 'interactive = false' in border
     assert 'vantage_active_thread_' in app
     assert 'payload: result, domain' in app
     assert 'domain={domain}' in app
@@ -84,13 +84,10 @@ def test_history_modal_is_opaque_and_suggestions_have_a_carousel():
     assert 'speed += (target() - speed)' in hero
 
 
-def test_electric_border_canvas_has_visible_overhang_space():
-    border_css = (ROOT / 'frontend/src/components/ElectricBorder.css').read_text()
-    css = (ROOT / 'frontend/src/theme.css').read_text()
-    dock = (ROOT / 'frontend/src/components/ChatDock.jsx').read_text()
-    assert 'overflow-x: clip' not in border_css
-    assert '.landing > .dock { width: min(calc(100% - 128px), 760px); }' in css
-    assert 'width: min(calc(100% - 128px), 778px)' in css
-    assert '.chat .dock' in css and 'overflow: visible' in css
-    assert 'body { overflow-x: clip; }' not in css
-    assert 'interactive={false}' in dock
+def test_command_bar_is_mounted_in_masthead_for_dossiers():
+    css = (ROOT / 'frontend/src/broadsheet.css').read_text()
+    app = (ROOT / 'frontend/src/App.jsx').read_text()
+    assert '.masthead { position: sticky' in css
+    assert 'scroll-margin-top: calc(var(--masthead-height' in css
+    assert '!landing && <div className="command-row">{command}' in app
+    assert 'className="dock"' not in app

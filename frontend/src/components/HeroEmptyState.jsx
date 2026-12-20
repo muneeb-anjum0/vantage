@@ -52,18 +52,12 @@ export function SuggestedCarousel({ prompts, busy, onSelect, onReshuffle }) {
 
 export function FeedMarquee({ feeds }) {
   if (!feeds.length) return null;
-  const midpoint = Math.ceil(feeds.length / 2);
   return <section className="feed-directory" aria-label="Live sources">
     <h2>Live sources</h2>
-    {[feeds.slice(0, midpoint), feeds.slice(midpoint)].filter(row => row.length).map((row, index) =>
-      <div className="marquee-row" key={index}>
-        <div className={'marquee-track ' + (index ? 'marquee-right' : 'marquee-left')}>
-          {[0, 1].map(copy => <div className="marquee-group" key={copy} aria-hidden={copy ? true : undefined}>
-            {row.map(feed => <span className="feed-pill" key={feed.id}>
-              {feed.short_name || feed.name} <small>{feed.articles ?? 0}</small>
-            </span>)}
-          </div>)}
-        </div>
-      </div>)}
+    <div className="feed-strip" tabIndex={0} aria-label="Source counts">
+      {feeds.map(feed => <span className="feed-pill" key={feed.id}>
+        {feed.short_name || feed.name} <small>{feed.articles ?? 0}</small>
+      </span>)}
+    </div>
   </section>;
 }

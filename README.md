@@ -9,8 +9,7 @@ headless Ubuntu Server. I reach it from my Fedora laptop over the home network
 or Tailscale. Stories, models and the database stay on hardware I already own,
 so there is no cloud bill to keep an eye on.
 
-Open Vantage to switch between News in Daylight Emerald and Research in Cobalt
-Blue. News covers regional reporting, technology, markets, world events, and
+Open Vantage to switch between News in Signal Press and Research in Lab Terminal. News covers regional reporting, technology, markets, world events, and
 sports across 45+ configured channels. Research searches published studies and
 preprints. Both modes offer an Instant Brief or an optional cited AI Summary.
 

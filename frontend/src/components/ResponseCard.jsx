@@ -2,6 +2,20 @@ import { documentLabel } from '../api.js';
 import { Fragment, useMemo } from 'react';
 import { safeUrl } from '../api.js';
 
+function displayText(value = '') {
+  return String(value ?? '').trim()
+    .replace(/^Source\s+S\d+\s+(?:indicates|states|reports|discusses|notes|shows)\s*(?:that\s+)?/i, '')
+    .replace(/(?:according to\s+)?(?:\bSource\s+S\d+\b|\[\s*S\d+(?:\s*[,;/]\s*S\d+)*\s*\])/gi, '')
+    .replace(/(?:Article|Comments) URL:\s*https?:\/\/\S+|(?:Points|#\s*Comments):\s*\d+/gi, '')
+    .replace(/\s+([,.!?;:])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+}
+
+function sourceLabel(row, fallback, url) {
+  const label = displayText(row.source_name || fallback);
+  return label && label.toLowerCase() !== displayText(row.title).toLowerCase()
+    ? label : new URL(url).hostname;
+}
+
 function Links({ rows, publisher = row => row.source, sentiment = false }) {
   const seen = new Set();
   return rows.flatMap(row => {
@@ -9,8 +23,7 @@ function Links({ rows, publisher = row => row.source, sentiment = false }) {
     if (!url || seen.has(url)) return [];
     const separator = seen.size ? ', ' : '';
     seen.add(url);
-    const name = row.source_name || publisher(row);
-    const title = name && name !== row.title ? name : new URL(url).hostname;
+    const title = sourceLabel(row, publisher(row), url);
     const tone = ['negative', 'positive'].includes(row.sentiment_label) ? row.sentiment_label : 'neutral';
     return <Fragment key={url}>{separator}<a className={sentiment ? 'source-tone-' + tone : 'inline-citation'}
       href={url} target="_blank" rel="noopener noreferrer" title={row.title}>{title}</a></Fragment>;
@@ -18,10 +31,10 @@ function Links({ rows, publisher = row => row.source, sentiment = false }) {
 }
 
 function Paragraph({ item }) {
-  const prose = (item.prose ?? item.claim ?? (item.segments || []).filter(part => part.type === 'text')
-    .map(part => part.text).join('')).replace(/\s+([,.!?])/g, '$1').trim();
+  const prose = displayText(item.prose ?? item.claim ?? (item.segments || []).filter(part => part.type === 'text')
+    .map(part => part.text).join(''));
   return <p className="stream-line">
-    {item.lead && <strong className="depth-lead">{item.lead}: </strong>}
+    {item.lead && <strong className="depth-lead">{displayText(item.lead)}: </strong>}
     {prose}{item.citations?.length > 0 && <>{prose && (!/[.!?]$/.test(prose) ? '. ' : ' ')}<Links rows={item.citations} /></>}
   </p>;
 }
@@ -32,7 +45,11 @@ function LegacyResponse({ html }) {
     template.innerHTML = html;
     const tags = new Set(['section', 'div', 'p', 'span', 'strong', 'h3', 'a', 'figure', 'figcaption', 'small']);
     function convert(node, key) {
-      if (node.nodeType === Node.TEXT_NODE) return node.textContent;
+      if (node.nodeType === Node.TEXT_NODE) {
+        const value = displayText(node.textContent);
+        return value ? (node.textContent.startsWith(' ') ? ' ' : '') + value
+          + (node.textContent.endsWith(' ') ? ' ' : '') : '';
+      }
       const tag = node.localName;
       if (!tags.has(tag)) return null;
       const Tag = tag;
@@ -65,14 +82,14 @@ function Meter({ data }) {
 
 function DossierSections({ data }) {
   const legacy = (data.sections || []).map(section => section.heading
-    ? { title: section.heading, paragraphs: [{ prose: section.body, citations: section.citations }] }
+    ? { title: section.heading, paragraphs: section.body ? [{ prose: section.body, citations: section.citations }] : [], bullets: section.bullets, bulletCitations: section.bullet_citations }
     : section);
   const originalLead = legacy.find(section => /^(overview|lead)$/i.test(section.title));
   const lead = data.lead ? [data.lead] : originalLead?.paragraphs || data.briefing?.overview || data.overview || [];
   const sections = (legacy.length ? legacy.filter(section => section !== originalLead) : data.briefing?.in_depth || data.in_depth || [])
     .flatMap(section => /^in-depth$/i.test(section.title)
       ? section.paragraphs.map(paragraph => ({ title: paragraph.lead || 'Reported details', paragraphs: [{ ...paragraph, lead: undefined }] }))
-      : [section]).filter(section => section.paragraphs?.length);
+      : [section]).filter(section => section.paragraphs?.length || section.bullets?.length);
   return <>
     {lead.length > 0 && <section className="executive-lead">
       <h3 className="briefing-heading">Executive lead</h3>
@@ -80,14 +97,16 @@ function DossierSections({ data }) {
     </section>}
     {sections.length > 0 && <div className="dossier-grid" data-count={sections.length}>
       {sections.map((section, index) => <section key={index} className="dossier-section">
-        <h3 className="briefing-heading">{String(index + 1).padStart(2, '0')} // {section.title}</h3>
-        {section.paragraphs.map((point, i) => <Paragraph key={i} item={point} />)}
+        <h3 className="briefing-heading">{String(index + 1).padStart(2, '0')} // {displayText(section.title)}</h3>
+        {section.bullets?.length ? <ul className="fact-bullets">{section.bullets.map((prose, i) =>
+          <li key={i}><Paragraph item={{ prose, citations: section.bulletCitations?.[i] }} /></li>)}</ul>
+          : section.paragraphs.map((point, i) => <Paragraph key={i} item={point} />)}
       </section>)}
     </div>}
   </>;
 }
 
-export default function ResponseCard({ item, turn, index, feeds, onSwitch }) {
+export default function ResponseCard({ item, turn, index, feeds, onSwitch, onRetry, busy }) {
   const data = item.payload;
   const names = new Map(feeds.map(feed => [feed.id, feed.name]));
   const sources = data?.sources || data?.articles || [];
@@ -104,6 +123,10 @@ export default function ResponseCard({ item, turn, index, feeds, onSwitch }) {
       </div>}
     </header>
     {item.pending ? <p className="terminal-status" role="status">{item.stage || '[PLAN] NORMALIZING QUERY...'} <span>█</span></p>
+      : data?.error ? <section className="deck-error" role="alert">
+        <h3 className="briefing-heading">Brief unavailable</h3>
+        <p>{data.message}</p><button className="quiet" disabled={busy} onClick={onRetry}>Retry</button>
+      </section>
       : !data ? <p role="status">{item.content}</p> : <>
         {data.bridge && <button className="quiet" onClick={() => onSwitch(data.bridge, data.prompt || turn.prompt)}>
           Open {data.bridge} corpus{data.count > 0 ? ' (' + data.count + ' ' + documentLabel(data.bridge, data.count) + ')' : ''}
@@ -119,10 +142,10 @@ export default function ResponseCard({ item, turn, index, feeds, onSwitch }) {
             const url = safeUrl(row.url);
             if (!url || urls.has(url)) return null;
             urls.add(url);
-            const name = row.source_name || names.get(row.source) || row.source;
+            const name = sourceLabel(row, names.get(row.source) || row.source, url);
             return <a key={url} href={url} target="_blank" rel="noopener noreferrer" title={row.title}
               className={'source-ticket source-tone-' + (row.sentiment_label || 'neutral')}>
-              [S{i + 1}] {name && name !== row.title ? name : new URL(url).hostname}
+              [S{i + 1}] {name}
             </a>;
           })}</div>
         </section>}

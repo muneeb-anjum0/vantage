@@ -57,14 +57,14 @@ def test_decode_followup_and_abstain():
     assert decode_plan('["out_of_scope",[],""]', Question(query='2 + 2', active_domain='news')).intent == 'out_of_scope'
 
 
-def test_counts_and_glow():
+def test_document_counts_and_pixel_border():
     from pathlib import Path
     src = Path('frontend/src')
     labels = (src / 'api.js').read_text()
     for pair in ("'study' : 'studies'", "'article' : 'articles'"):
         assert 'count === 1 ? ' + pair in labels
-    assert 'interactive={false}' in (src / 'components/ChatDock.jsx').read_text()
-    assert 'overflow: visible' in (src / 'theme.css').read_text()
+    assert 'pixel-command-border' in (src / 'broadsheet.css').read_text()
+    assert 'position: sticky' in (src / 'broadsheet.css').read_text()
 
 
 def test_rsa_query_uses_the_plan_for_both_models(monkeypatch):
