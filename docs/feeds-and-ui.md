@@ -47,7 +47,7 @@ Qwen rewrites casual questions into a search phrase while the original
 question stays visible. Source links show publisher names, even when
 several articles come from one outlet.
 
-The command bar pins under the header during a dossier. AI Brief runs two CSS tracers inside the solid frame. Reduced motion uses
+The command bar pins under the header during a dossier. AI Brief runs a single SVG tracer clockwise around the solid frame. Reduced motion uses
 a static accent border. Research
 sources fit in one strip, and the News strip can scroll horizontally.
 Refresh reports the number of new documents. RSS failures appear under

@@ -81,11 +81,6 @@ dialog, .composer, #send, .sync-note, .perspective-menu button {
   letter-spacing: -.055em;
 }
 .hero p { font-family: var(--reading); color: var(--muted); }
-.composer { border: 1px solid var(--ink); box-shadow: 4px 4px 0 var(--accent-shadow); }
-.composer:focus-within, .composer[data-mode=summary] {
-  border-color: var(--accent-dark);
-  box-shadow: 4px 4px 0 var(--accent-shadow);
-}
 .terminal-prefix {
   display: block;
   margin-inline: 8px;
@@ -209,74 +204,74 @@ dialog, .composer, #send, .sync-note, .perspective-menu button {
 .landing-command { width: min(100%, 900px); padding: 0 4px 4px; }
 .landing { min-height: calc(100svh - var(--masthead-height, 44px)); }
 .masthead .command-row { border-bottom: 1px solid var(--ink); }
-.composer, .composer:focus-within, .composer[data-mode=summary] {
+.composer {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  padding: 3px;
+  border: 0;
+  border-radius: 0;
+  background: var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.composer-content {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 8px;
-  border: 3px solid var(--ink);
-  border-radius: 0;
   padding: 5px 7px;
-  box-shadow: 4px 4px 0 var(--ink);
-  transition: none;
+  background: var(--surface);
 }
-.composer[data-mode=summary]:focus-within { border-color: var(--accent-dark); }
-
-/* Each strip travels only the remaining fraction of its rail, so it stays inside the ink. */
-.composer[data-mode=summary] {
-  --trace-tail: #9A3412;
-  --trace-head: #FFE8CC;
-  --trace-top-time: 2.8s;
-  --trace-bottom-time: 3.7s;
+.composer[data-mode=summary]:focus-within {
+  z-index: 1;
+  background: var(--accent-dark);
 }
-:root[data-domain="research"] .composer[data-mode=summary] {
-  --trace-tail: #115E59;
-  --trace-head: #CCFBF1;
-}
-.composer[data-mode=summary][data-busy="true"] {
-  --trace-top-time: 1.4s;
-  --trace-bottom-time: 1.9s;
-}
-.composer[data-mode=summary]::before,
-.composer[data-mode=summary]::after {
-  content: '';
+.command-orbit-svg {
   position: absolute;
-  height: 3px;
-  overflow: hidden;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  contain: strict;
   pointer-events: none;
-  will-change: transform, opacity;
-  background: linear-gradient(
-    var(--trace-direction),
-    var(--trace-tail) 0 25%,
-    var(--accent) 25% 55%,
-    var(--accent-bright) 55% 85%,
-    var(--trace-head) 85% 100%
-  );
+  overflow: hidden;
+  --orbit-dur: 4.2s;
+  --orbit-tail: #9A3412;
+  --orbit-head: #FFE8CC;
 }
-.composer[data-mode=summary]::before {
-  --trace-direction: to right;
-  --trace-distance: 354.545%;
-  top: -3px;
-  left: -3px;
-  width: calc(22% + 1.32px);
-  animation: command-trace var(--trace-top-time) linear infinite;
+:root[data-domain="research"] .command-orbit-svg {
+  --orbit-tail: #115E59;
+  --orbit-head: #CCFBF1;
 }
-.composer[data-mode=summary]::after {
-  --trace-direction: to left;
-  --trace-distance: -525%;
-  bottom: -3px;
-  right: -3px;
-  width: calc(16% + .96px);
-  animation: command-trace var(--trace-bottom-time) linear -1.2s infinite;
+.composer[data-busy="true"] .command-orbit-svg { --orbit-dur: 2.1s; }
+.command-orbit-svg rect {
+  animation: command-orbit-loop var(--orbit-dur) linear infinite;
+  animation-delay: calc(var(--orbit-dur) * var(--orbit-phase, 0));
 }
-@keyframes command-trace {
-  0% { transform: translate3d(0, 0, 0); opacity: 0; }
-  4%, 96% { opacity: 1; }
-  100% { transform: translate3d(var(--trace-distance), 0, 0); opacity: 0; }
+.orbit-tail { stroke: var(--orbit-tail); stroke-dasharray: 220 780; }
+.orbit-mid {
+  stroke: var(--accent);
+  stroke-dasharray: 160 840;
+  --orbit-phase: -.06;
+}
+.orbit-bright {
+  stroke: var(--accent-bright);
+  stroke-dasharray: 100 900;
+  --orbit-phase: -.12;
+}
+.orbit-head {
+  stroke: var(--orbit-head);
+  stroke-dasharray: 35 965;
+  --orbit-phase: -.185;
+}
+@keyframes command-orbit-loop {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -1000; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .composer[data-mode=summary] { border-color: var(--accent-dark); }
-  .composer[data-mode=summary]::before,
-  .composer[data-mode=summary]::after { content: none; }
+  .composer[data-mode=summary] { background: var(--accent-dark); }
+  .command-orbit-svg { display: none; }
 }
 .terminal-prefix { flex: none; margin: 0; white-space: nowrap; }
 .question-field { flex: 1 1 auto; min-width: 0; }
@@ -340,7 +335,7 @@ dialog, .composer, #send, .sync-note, .perspective-menu button {
 #send:not(:disabled):hover { background: var(--accent-dark); color: var(--surface); }
 .suggestion-window { padding: 4px 4px 6px; mask-image: none; }
 @media (max-width: 768px) {
-  .composer { flex-wrap: wrap; }
+  .composer-content { flex-wrap: wrap; }
   .composer-controls { flex-basis: 100%; }
   .composer-controls #send { margin-inline-start: auto; }
 }

@@ -63,7 +63,7 @@ def test_document_counts_and_pixel_border():
     labels = (src / 'api.js').read_text()
     for pair in ("'study' : 'studies'", "'article' : 'articles'"):
         assert 'count === 1 ? ' + pair in labels
-    assert 'command-trace' in (src / 'broadsheet.css').read_text()
+    assert 'command-orbit-loop' in (src / 'broadsheet.css').read_text()
     assert 'position: sticky' in (src / 'broadsheet.css').read_text()
 
 

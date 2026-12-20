@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
+const { writeFileSync } = require('node:fs');
 
 const article = { id: 1, title: 'Council opens a flood inquiry', source: 'Dawn',
   sentiment_label: 'neutral', url: 'https://example.org/report' };
@@ -105,53 +106,84 @@ async function verify(browser, width, domain) {
     assert.equal(await page.locator('.feed-strip .feed-pill').evaluateAll(nodes =>
       new Set(nodes.map(node => node.getBoundingClientRect().top)).size), 1);
     const composer = page.locator('.composer');
-    const tracers = () => composer.evaluate(node => {
-      const rect = node.getBoundingClientRect();
-      return ['::before', '::after'].map((pseudo, index) => {
-        const style = getComputedStyle(node, pseudo);
-        const motion = style.transform === 'none' ? 0 : new DOMMatrix(style.transform).m41;
-        const width = parseFloat(style.width);
-        const start = index === 0 ? 3 + parseFloat(style.left) + motion
-          : rect.width - 3 - parseFloat(style.right) - width + motion;
-        return { content: style.content, height: style.height, start, end: start + width,
-          frame: rect.width, overflow: style.overflowX, pointer: style.pointerEvents,
-          duration: style.animationDuration, timing: style.animationTimingFunction };
-      });
-    });
+    const svg = composer.locator('.command-orbit-svg');
     const motion = () => page.evaluate(() => document.getAnimations().filter(animation =>
-      animation.animationName === 'command-trace').map(animation => ({
+      animation.animationName === 'command-orbit-loop').map(animation => ({
         time: animation.currentTime,
         duration: animation.effect.getTiming().duration,
+        delay: animation.effect.getTiming().delay,
         frames: animation.effect.getKeyframes().map(frame => Object.keys(frame).filter(key =>
           !['offset', 'computedOffset', 'easing', 'composite'].includes(key))),
       })));
-    async function checkRails(durations) {
-      const rails = await tracers();
-      assert.deepEqual(rails.map(rail => rail.duration), durations);
-      for (const rail of rails) {
-        assert(rail.height === '3px' && rail.overflow === 'hidden' && rail.pointer === 'none', JSON.stringify(rail));
-        assert(rail.start >= -.2 && rail.end <= rail.frame + .2, JSON.stringify(rail));
-        assert.equal(rail.timing, 'linear');
+    async function checkOrbit(duration) {
+      assert.equal(await svg.count(), 1);
+      assert.equal(await svg.getAttribute('viewBox'), null);
+      const geometry = await composer.evaluate(node => {
+        const svg = node.querySelector('.command-orbit-svg');
+        const surface = node.querySelector('.composer-content');
+        const bounds = element => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          return [x, y, width, height];
+        };
+        const rects = [...svg.querySelectorAll('rect')].map(rect => ({
+          ...Object.fromEntries(['x', 'y', 'width', 'height', 'stroke-width', 'pathLength', 'shape-rendering']
+            .map(attribute => [attribute, rect.getAttribute(attribute)])),
+          length: rect.getTotalLength(),
+          timing: getComputedStyle(rect).animationTimingFunction,
+        }));
+        return { frame: bounds(node), overlay: bounds(svg), surface: bounds(surface), rects,
+          padding: getComputedStyle(node).paddingTop, border: getComputedStyle(node).borderTopWidth,
+          clipping: getComputedStyle(svg).overflow, outerClipping: getComputedStyle(node).overflow,
+          pointer: getComputedStyle(svg).pointerEvents };
+      });
+      assert.deepEqual(geometry.frame, geometry.overlay);
+      const [x, y, width, height] = geometry.frame;
+      assert.deepEqual(geometry.surface, [x + 3, y + 3, width - 6, height - 6]);
+      assert.equal(geometry.padding, '3px');
+      assert.equal(geometry.border, '0px');
+      assert.equal(geometry.clipping, 'hidden');
+      assert.equal(geometry.outerClipping, 'visible');
+      assert.equal(geometry.pointer, 'none');
+      assert.equal(geometry.rects.length, 4);
+      for (const { length, timing, ...attributes } of geometry.rects) {
+        assert.deepEqual(attributes, { x: '0', y: '0', width: '100%', height: '100%',
+          'stroke-width': '6', pathLength: '1000', 'shape-rendering': 'crispEdges' });
+        assert(Math.abs(length - 2 * (width + height)) < .25);
+        assert.equal(timing, 'linear');
       }
       assert.equal(await composer.locator('canvas').count(), 0);
+      const animations = await motion();
+      assert.equal(animations.length, 4);
+      for (const [index, animation] of animations.entries()) {
+        assert.equal(animation.duration, duration);
+        assert(Math.abs(animation.delay - duration * [0, -.06, -.12, -.185][index]) < .1);
+        assert(animation.frames.every(properties => properties.join(',') === 'strokeDashoffset'));
+      }
     }
-    await checkRails(['2.8s', '3.7s']);
-    assert.equal(await composer.evaluate(node => getComputedStyle(node).borderTopWidth), '3px');
+    await checkOrbit(4200);
     assert.match(await composer.evaluate(node => getComputedStyle(node).boxShadow), /4px 4px 0px/);
     const before = await motion();
-    assert.equal(before.length, 2);
-    assert(before.every(animation => animation.frames.every(properties =>
-      properties.every(key => ['transform', 'opacity'].includes(key)))));
     await page.getByRole('textbox', {name: 'Your question'}).focus();
     await page.waitForTimeout(150);
     const after = await motion();
     assert(after.every((animation, i) => animation.time > before[i].time));
-    assert.equal(await composer.evaluate(node => getComputedStyle(node).borderTopColor),
+    assert.equal(await composer.evaluate(node => getComputedStyle(node).backgroundColor),
       domain === 'news' ? 'rgb(184, 59, 10)' : 'rgb(17, 94, 89)');
+    if (domain === 'news') {
+      const perspective = composer.locator('.perspectives summary');
+      await perspective.click();
+      const option = composer.getByRole('button', { name: 'Positive', exact: true });
+      await option.waitFor();
+      assert(await option.evaluate(node => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return node.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      }), 'Perspective option is clipped');
+      await page.keyboard.press('Escape');
+    }
     await page.getByRole('button', {name: 'Instant', exact: true}).click();
     assert.equal((await motion()).length, 0);
-    assert((await tracers()).every(rail => rail.content === 'none'));
-    assert.equal(await composer.evaluate(node => getComputedStyle(node).borderTopWidth), '3px');
+    assert.equal(await svg.count(), 0);
+    assert.equal(await composer.evaluate(node => getComputedStyle(node).paddingTop), '3px');
     const brief = page.getByRole('button', {name: 'AI Brief', exact: true});
     await brief.hover();
     await page.waitForTimeout(100);
@@ -167,7 +199,7 @@ async function verify(browser, width, domain) {
     };
     await submit('Who opened the inquiry?');
     await page.locator('.masthead .composer[data-busy="true"]').waitFor();
-    await checkRails(['1.4s', '1.9s']);
+    await checkOrbit(2100);
     releaseSummary();
     await page.getByRole('heading', {name: '02 // Sequence Of Events'}).waitFor();
     await page.waitForTimeout(200);
@@ -185,15 +217,38 @@ async function verify(browser, width, domain) {
     const first = await page.locator('.dossier').first().boundingBox();
     assert(first.y >= masthead.y + masthead.height - 1, 'Timeline anchor hidden under masthead');
     assert.equal(await page.locator('.dock').count(), 0);
-    await checkRails(['2.8s', '3.7s']);
+    await checkOrbit(4200);
     assert.equal(await page.locator('.masthead .composer').count(), 1);
     await bounds();
-    if (domain === 'news' && width === 1280) {
-      await page.screenshot({ path: '/tmp/vantage-ai-brief-news.png' });
+    if (width === 1280) {
+      const box = await svg.boundingBox();
+      const length = 2 * (box.width + box.height);
+      const phases = [
+        ['top', box.width / 2],
+        ['right', box.width + box.height / 2],
+        ['bottom', box.width + box.height + box.width / 2],
+        ['left', box.width * 2 + box.height * 1.5],
+      ];
+      const samples = [];
+      const prefix = '/tmp/vantage-orbit-' + domain;
+      for (const [edge, distance] of phases) {
+        const phase = (distance / length + 1 - .2025) % 1;
+        await svg.evaluate((node, time) => {
+          for (const animation of node.getAnimations({ subtree: true })) {
+            animation.pause();
+            animation.currentTime = time;
+          }
+        }, phase * 4200);
+        const file = prefix + '-' + edge + '.png';
+        await page.screenshot({ path: file });
+        samples.push({ edge, distance, phase, file, box });
+      }
+      writeFileSync(prefix + '-samples.json', JSON.stringify(samples));
+      await svg.evaluate(node => node.getAnimations({ subtree: true }).forEach(animation => animation.play()));
     }
     await page.emulateMedia({ reducedMotion: 'reduce' });
     assert.equal((await motion()).length, 0);
-    assert((await tracers()).every(rail => rail.content === 'none'));
+    assert.equal(await svg.isVisible(), false);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.getByRole('button', {name: 'History', exact: true}).click();
     await page.getByRole('heading', {name: domain === 'news' ? 'News History' : 'Research History'}).waitFor();
@@ -203,7 +258,7 @@ async function verify(browser, width, domain) {
     const legacy = await page.locator('.dossier-grid').innerText();
     assert.match(legacy, /the council investigated\./);
     assert.doesNotMatch(legacy, /Source S1|\[S2\]|Points:/);
-    console.log(domain + ' ' + width + ': masthead, fonts, source strip, CSS rails and Retry passed');
+    console.log(domain + ' ' + width + ': masthead, fonts, source strip, continuous SVG orbit and Retry passed');
   } finally {
     await page.close();
   }

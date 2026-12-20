@@ -50,14 +50,15 @@ def test_research_sources_are_scoped(monkeypatch):
     assert next(feed for feed in response['sources'] if feed['id'] == 'pubmed')['articles'] == 8
 
 
-def test_built_border_uses_css_transforms_without_canvas():
+def test_built_border_uses_svg_dashes_without_canvas():
     client = TestClient(app)
     html = BeautifulSoup(client.get('/').text, 'html.parser')
     bundle = client.get(html.select_one('script[type=module]')['src']).text
     assert 'webgl2' not in bundle and 'electric-border__canvas' not in bundle
     css = client.get(html.select_one('link[rel=stylesheet]')['href']).text
     assert 'PixelCommandBorder' not in bundle and 'ResizeObserver' not in bundle
-    assert 'command-trace' in css and 'translate3d' in css
+    assert 'command-orbit-loop' in css and 'stroke-dashoffset' in css
+    assert 'command-orbit-svg' in bundle
     assert 'pixel-command-border' not in css
 
 
