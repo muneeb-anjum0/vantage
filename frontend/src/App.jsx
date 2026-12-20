@@ -107,13 +107,20 @@ export default function App() {
   }, []);
 
   useLayoutEffect(() => {
-    const header = masthead.current;
-    const observer = new ResizeObserver(() => {
-      document.documentElement.style.setProperty('--masthead-height', header.offsetHeight + 'px');
-    });
-    observer.observe(header);
-    return () => observer.disconnect();
-  }, []);
+    let active = true;
+    function measure() {
+      if (active && masthead.current) {
+        document.documentElement.style.setProperty('--masthead-height', masthead.current.offsetHeight + 'px');
+      }
+    }
+    measure();
+    document.fonts.ready.then(measure);
+    window.addEventListener('resize', measure);
+    return () => {
+      active = false;
+      window.removeEventListener('resize', measure);
+    };
+  }, [domain, landing]);
 
   useEffect(() => {
     if (messages.length) end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });

@@ -33,11 +33,16 @@ async function verify(browser, width, domain) {
         briefing: { overview: [lead], in_depth: [], sentiments: { neutral: 1 } },
       }});
     });
-    await page.route('**/summary?ticket=mock', route => route.fulfill({
+    let releaseSummary;
+    const firstSummary = new Promise(resolve => { releaseSummary = resolve; });
+    await page.route('**/summary?ticket=mock', async route => {
+      await firstSummary;
+      return route.fulfill({
       contentType: 'text/event-stream',
       body: [{ event: 'lead', ...lead }, { event: 'done', lead, sections, sources: [article] }]
         .map(event => 'data: ' + JSON.stringify(event) + '\n\n').join(''),
-    }));
+      });
+    });
     await page.route('**/api/threads**', route => {
       const url = new URL(route.request().url());
       if (route.request().method() === 'POST') return route.fulfill({ json: { id: 'browser-only' } });
@@ -100,50 +105,53 @@ async function verify(browser, width, domain) {
     assert.equal(await page.locator('.feed-strip .feed-pill').evaluateAll(nodes =>
       new Set(nodes.map(node => node.getBoundingClientRect().top)).size), 1);
     const composer = page.locator('.composer');
-    const pixels = page.locator('.pixel-command-border');
-    const shot = (state) => page.screenshot({ path: '/tmp/vantage-pixel-' + domain + '-' + width + '-' + state + '.png' });
-    const stamp = () => pixels.evaluate(canvas => {
-      const ctx = canvas.getContext('2d');
-      const frame = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-      let pixels = 0, hash = 2166136261;
-      const colors = new Set();
-      for (let i = 0; i < frame.length; i += 4) {
-        if (!frame[i + 3]) continue;
-        assertOpaque(frame[i + 3]);
-        pixels += 1;
-        const rgb = (frame[i] << 16) + (frame[i + 1] << 8) + frame[i + 2];
-        colors.add(rgb);
-        hash = Math.imul(hash ^ rgb ^ i, 16777619);
-      }
-      function assertOpaque(alpha) {
-        if (alpha !== 255) throw new Error('A pixel was blended');
-      }
-      return { pixels, hash, colors: colors.size, smoothing: ctx.imageSmoothingEnabled };
+    const tracers = () => composer.evaluate(node => {
+      const rect = node.getBoundingClientRect();
+      return ['::before', '::after'].map((pseudo, index) => {
+        const style = getComputedStyle(node, pseudo);
+        const motion = style.transform === 'none' ? 0 : new DOMMatrix(style.transform).m41;
+        const width = parseFloat(style.width);
+        const start = index === 0 ? 3 + parseFloat(style.left) + motion
+          : rect.width - 3 - parseFloat(style.right) - width + motion;
+        return { content: style.content, height: style.height, start, end: start + width,
+          frame: rect.width, overflow: style.overflowX, pointer: style.pointerEvents,
+          duration: style.animationDuration, timing: style.animationTimingFunction };
+      });
     });
-    const bleed = async () => {
-      const frame = await composer.boundingBox();
-      const signal = await pixels.boundingBox();
-      assert(Math.abs(frame.x - signal.x - 16) <= 1 && Math.abs(frame.y - signal.y - 16) <= 1);
-      assert(Math.abs(signal.width - frame.width - 32) <= 1 && Math.abs(signal.height - frame.height - 32) <= 1);
-      assert(signal.x >= 0 && signal.x + signal.width <= width + 1);
-      assert.equal(await pixels.evaluate(node => getComputedStyle(node).pointerEvents), 'none');
-    };
-    await bleed();
+    const motion = () => page.evaluate(() => document.getAnimations().filter(animation =>
+      animation.animationName === 'command-trace').map(animation => ({
+        time: animation.currentTime,
+        duration: animation.effect.getTiming().duration,
+        frames: animation.effect.getKeyframes().map(frame => Object.keys(frame).filter(key =>
+          !['offset', 'computedOffset', 'easing', 'composite'].includes(key))),
+      })));
+    async function checkRails(durations) {
+      const rails = await tracers();
+      assert.deepEqual(rails.map(rail => rail.duration), durations);
+      for (const rail of rails) {
+        assert(rail.height === '3px' && rail.overflow === 'hidden' && rail.pointer === 'none', JSON.stringify(rail));
+        assert(rail.start >= -.2 && rail.end <= rail.frame + .2, JSON.stringify(rail));
+        assert.equal(rail.timing, 'linear');
+      }
+      assert.equal(await composer.locator('canvas').count(), 0);
+    }
+    await checkRails(['2.8s', '3.7s']);
     assert.equal(await composer.evaluate(node => getComputedStyle(node).borderTopWidth), '3px');
-    const idle = await stamp();
-    assert(idle.pixels > 100 && idle.colors >= 4 && !idle.smoothing, JSON.stringify(idle));
-    await shot('idle');
-    await page.waitForTimeout(400);
-    assert.notEqual((await stamp()).hash, idle.hash);
-    await shot('idle-next-frame');
+    assert.match(await composer.evaluate(node => getComputedStyle(node).boxShadow), /4px 4px 0px/);
+    const before = await motion();
+    assert.equal(before.length, 2);
+    assert(before.every(animation => animation.frames.every(properties =>
+      properties.every(key => ['transform', 'opacity'].includes(key)))));
     await page.getByRole('textbox', {name: 'Your question'}).focus();
-    await page.waitForTimeout(210);
-    assert((await stamp()).colors >= 5);
-    await shot('focused');
+    await page.waitForTimeout(150);
+    const after = await motion();
+    assert(after.every((animation, i) => animation.time > before[i].time));
+    assert.equal(await composer.evaluate(node => getComputedStyle(node).borderTopColor),
+      domain === 'news' ? 'rgb(184, 59, 10)' : 'rgb(17, 94, 89)');
     await page.getByRole('button', {name: 'Instant', exact: true}).click();
-    assert.equal(await pixels.count(), 0);
+    assert.equal((await motion()).length, 0);
+    assert((await tracers()).every(rail => rail.content === 'none'));
     assert.equal(await composer.evaluate(node => getComputedStyle(node).borderTopWidth), '3px');
-    await shot('instant');
     const brief = page.getByRole('button', {name: 'AI Brief', exact: true});
     await brief.hover();
     await page.waitForTimeout(100);
@@ -158,6 +166,9 @@ async function verify(browser, width, domain) {
       await page.getByRole('button', {name: 'Send question'}).click();
     };
     await submit('Who opened the inquiry?');
+    await page.locator('.masthead .composer[data-busy="true"]').waitFor();
+    await checkRails(['1.4s', '1.9s']);
+    releaseSummary();
     await page.getByRole('heading', {name: '02 // Sequence Of Events'}).waitFor();
     await page.waitForTimeout(200);
     await submit('Temporary worker error');
@@ -174,15 +185,15 @@ async function verify(browser, width, domain) {
     const first = await page.locator('.dossier').first().boundingBox();
     assert(first.y >= masthead.y + masthead.height - 1, 'Timeline anchor hidden under masthead');
     assert.equal(await page.locator('.dock').count(), 0);
-    await bleed();
+    await checkRails(['2.8s', '3.7s']);
     assert.equal(await page.locator('.masthead .composer').count(), 1);
     await bounds();
-    await shot('dossier');
+    if (domain === 'news' && width === 1280) {
+      await page.screenshot({ path: '/tmp/vantage-ai-brief-news.png' });
+    }
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.waitForTimeout(100);
-    const still = await stamp();
-    await page.waitForTimeout(400);
-    assert(still.pixels > 100 && (await stamp()).hash === still.hash);
+    assert.equal((await motion()).length, 0);
+    assert((await tracers()).every(rail => rail.content === 'none'));
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.getByRole('button', {name: 'History', exact: true}).click();
     await page.getByRole('heading', {name: domain === 'news' ? 'News History' : 'Research History'}).waitFor();
@@ -192,7 +203,7 @@ async function verify(browser, width, domain) {
     const legacy = await page.locator('.dossier-grid').innerText();
     assert.match(legacy, /the council investigated\./);
     assert.doesNotMatch(legacy, /Source S1|\[S2\]|Points:/);
-    console.log(domain + ' ' + width + ': masthead, fonts, source strip, pixel bus and Retry passed');
+    console.log(domain + ' ' + width + ': masthead, fonts, source strip, CSS rails and Retry passed');
   } finally {
     await page.close();
   }

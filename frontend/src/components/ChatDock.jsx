@@ -1,17 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import PixelCommandBorder from './PixelCommandBorder.jsx';
 
 const perspectives = [['', 'All perspectives'], ['positive', 'Positive'], ['neutral', 'Neutral'], ['negative', 'Negative']];
 
 export default function ChatDock({ onSend, busy, mode, setMode, sentiment, setSentiment, domain }) {
   const [value, setValue] = useState('');
-  const [focused, setFocused] = useState(false);
-  const textarea = useRef(null);
   const menu = useRef(null);
-  useEffect(() => {
-    textarea.current.style.height = 'auto';
-    textarea.current.style.height = Math.min(76, textarea.current.scrollHeight) + 'px';
-  }, [value]);
   useEffect(() => {
     const dismiss = event => {
       if (menu.current && (!menu.current.contains(event.target) || event.key === 'Escape')) menu.current.open = false;
@@ -30,12 +23,11 @@ export default function ChatDock({ onSend, busy, mode, setMode, sentiment, setSe
       setValue('');
     }
   }
-  return <PixelCommandBorder active={mode === 'summary'} {...{ domain, focused, busy }}>
-    <form id="composer" className="composer" data-mode={mode} onSubmit={submit}>
+  return <form id="composer" className="composer" data-mode={mode} data-busy={busy} onSubmit={submit}>
     <label className="terminal-prefix" htmlFor="question">VANTAGE://{domain.toUpperCase()} &gt;</label>
     <div className="question-field">
-    <textarea id="question" ref={textarea} rows={1} maxLength={1000} value={value}
-      aria-label="Your question" onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+    <textarea id="question" rows={1} maxLength={1000} value={value}
+      aria-label="Your question"
       onChange={event => setValue(event.target.value)}
       onKeyDown={event => {
         if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) submit(event);
@@ -60,6 +52,5 @@ export default function ChatDock({ onSend, busy, mode, setMode, sentiment, setSe
         {busy ? <span className="spinner" /> : <span aria-hidden="true">Run ↵</span>}
       </button>
     </div>
-    </form>
-  </PixelCommandBorder>;
+  </form>;
 }

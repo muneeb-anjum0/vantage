@@ -205,8 +205,8 @@ dialog, .composer, #send, .sync-note, .perspective-menu button {
 .feed-pill small, .telemetry-panel dd, kbd { font-family: var(--ui); }
 .masthead { position: sticky; top: 0; z-index: 5; background: var(--canvas); }
 .masthead .topbar { position: relative; }
-.command-row { padding: 16px clamp(18px, 2vw, 28px) 17px; }
-.landing-command { width: min(100%, 900px); padding: 9px 4px 9px; }
+.command-row { padding: 8px clamp(10px, 2vw, 28px) 12px; }
+.landing-command { width: min(100%, 900px); padding: 0 4px 4px; }
 .landing { min-height: calc(100svh - var(--masthead-height, 44px)); }
 .masthead .command-row { border-bottom: 1px solid var(--ink); }
 .composer, .composer:focus-within, .composer[data-mode=summary] {
@@ -214,20 +214,73 @@ dialog, .composer, #send, .sync-note, .perspective-menu button {
   align-items: center;
   gap: 8px;
   border: 3px solid var(--ink);
+  border-radius: 0;
   padding: 5px 7px;
-  box-shadow: 3px 3px 0 var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  transition: none;
 }
-.pixel-command-frame { position: relative; }
-.pixel-command-border {
+.composer[data-mode=summary]:focus-within { border-color: var(--accent-dark); }
+
+/* Each strip travels only the remaining fraction of its rail, so it stays inside the ink. */
+.composer[data-mode=summary] {
+  --trace-tail: #9A3412;
+  --trace-head: #FFE8CC;
+  --trace-top-time: 2.8s;
+  --trace-bottom-time: 3.7s;
+}
+:root[data-domain="research"] .composer[data-mode=summary] {
+  --trace-tail: #115E59;
+  --trace-head: #CCFBF1;
+}
+.composer[data-mode=summary][data-busy="true"] {
+  --trace-top-time: 1.4s;
+  --trace-bottom-time: 1.9s;
+}
+.composer[data-mode=summary]::before,
+.composer[data-mode=summary]::after {
+  content: '';
   position: absolute;
-  inset: -16px auto auto -16px;
+  height: 3px;
+  overflow: hidden;
   pointer-events: none;
-  image-rendering: pixelated;
-  z-index: 1;
+  will-change: transform, opacity;
+  background: linear-gradient(
+    var(--trace-direction),
+    var(--trace-tail) 0 25%,
+    var(--accent) 25% 55%,
+    var(--accent-bright) 55% 85%,
+    var(--trace-head) 85% 100%
+  );
+}
+.composer[data-mode=summary]::before {
+  --trace-direction: to right;
+  --trace-distance: 354.545%;
+  top: -3px;
+  left: -3px;
+  width: calc(22% + 1.32px);
+  animation: command-trace var(--trace-top-time) linear infinite;
+}
+.composer[data-mode=summary]::after {
+  --trace-direction: to left;
+  --trace-distance: -525%;
+  bottom: -3px;
+  right: -3px;
+  width: calc(16% + .96px);
+  animation: command-trace var(--trace-bottom-time) linear -1.2s infinite;
+}
+@keyframes command-trace {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  4%, 96% { opacity: 1; }
+  100% { transform: translate3d(var(--trace-distance), 0, 0); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer[data-mode=summary] { border-color: var(--accent-dark); }
+  .composer[data-mode=summary]::before,
+  .composer[data-mode=summary]::after { content: none; }
 }
 .terminal-prefix { flex: none; margin: 0; white-space: nowrap; }
 .question-field { flex: 1 1 auto; min-width: 0; }
-.composer textarea { min-height: 32px; padding: 5px 6px; }
+.composer textarea { height: 32px; min-height: 32px; padding: 5px 6px; }
 .question-placeholder { inset: 5px 6px auto; }
 .composer-controls { display: flex; flex: 0 0 auto; gap: 7px; }
 .composer-controls .segmented { height: 33px; }
