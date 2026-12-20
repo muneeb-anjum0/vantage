@@ -49,9 +49,10 @@ make test
 
 The summary stream ends with a `done` event containing `lead`,
 `sections`, and `sources`. The lead includes prose and resolved citations.
-Each section has a `heading`, `body`, and `citations`. Citation URLs come
-from the retrieved documents. A `fallback` event means the model could not
-complete the briefing.
+Each section has a `heading`, a list of `bullets`, and a matching
+`bullet_citations` list. Citation URLs come from retrieved documents.
+A `fallback` event means the model could not complete the briefing.
+The command deck offers a retry. Saved turns with paragraph bodies still open in History.
 
 ```sh
 curl -fsS -G http://localhost:8000/api/search \
@@ -63,10 +64,11 @@ curl -fsS -X POST 'http://localhost:8000/api/refresh?domain=news'
 ```
 
 Search JSON includes `articles`, `briefing`, `out_of_scope`, `message`, and
-`stream_url`. An out-of-scope or empty result uses an empty article array
-and a displayable message. Follow `stream_url` once when present. On completion
-the stream supplies the verified source list. A fallback frame means the client
-should display the Instant Brief supplied with the original response.
+`stream_url`. An out-of-scope or empty result has `abstained: true`,
+`mode_used: "no_evidence"`, an empty article array, and a displayable message.
+Follow `stream_url` once when present. A completed stream supplies the verified
+source list or an explicit abstention. A fallback frame reports a synthesis
+failure and lets the client offer a retry.
 
 Refresh job state moves through `queued`, `ingesting`, `embedding`, and
 `completed`. The status can include upstream fetch failures and embedding

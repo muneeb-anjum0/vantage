@@ -267,7 +267,7 @@ export default function App() {
       const data = await request('/api/search?' + params, { signal });
       if (data.summary_error) throw new Error(data.summary_error.message);
       const fallback = {
-        domain, mode: 'instant', articles: data.articles, briefing: data.briefing, consensus: data.evidence?.consensus,
+        domain, mode: data.abstained ? 'no_evidence' : 'instant', articles: data.articles, briefing: data.briefing, consensus: data.evidence?.consensus,
         message: data.message, bridge: data.suggested_domain, count: data.suggested_count, prompt, visuals: data.briefing.visuals,
         lead: data.briefing.overview?.[0], sections: briefSections(data.briefing), seconds: (performance.now() - start) / 1000,
       };
@@ -290,7 +290,7 @@ export default function App() {
             }
             if (event.event === 'done') {
               completed = true;
-              result = { ...fallback, mode: 'summary', lead: event.lead || lead, sections: event.sections || sections, note: null, sources: event.sources,
+              result = { ...fallback, mode: event.abstained ? 'no_evidence' : 'summary', lead: event.lead || lead, sections: event.sections || sections, note: null, sources: event.sources,
                 visuals: event.visuals, consensus: event.consensus || fallback.consensus, seconds: (performance.now() - start) / 1000 };
             }
           });

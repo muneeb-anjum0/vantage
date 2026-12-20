@@ -116,7 +116,7 @@ export default function ResponseCard({ item, turn, index, feeds, onSwitch, onRet
       <div className="dossier-kicker">{index === 0 ? 'Initial dossier' : 'Addendum ' + String(index + 1).padStart(2, '0')}</div>
       <h2>{turn.prompt}</h2>
       {data?.articles?.length > 0 && <div className="response-meta">
-        <span className="mode-pill">{data.mode === 'summary' ? 'AI Brief' : 'Instant'}</span>
+        {data.mode !== 'no_evidence' && <span className="mode-pill">{data.mode === 'summary' ? 'AI Brief' : 'Instant'}</span>}
         {Number.isFinite(data.seconds) && <span>{data.seconds.toFixed(1)} s</span>}
         <span>{data.articles.length} {documentLabel(data.domain, data.articles.length)}</span>
         <Meter data={data} />

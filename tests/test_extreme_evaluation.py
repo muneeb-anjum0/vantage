@@ -161,6 +161,7 @@ def test_planner_forwards_raw_message_and_recent_context(monkeypatch):
                                entities=['OpenAI'], semantic_query='OpenAI controversies'))
     monkeypatch.setattr(synthesis, 'authorize', lambda token: None)
     monkeypatch.setattr(synthesis, 'complete', complete)
+    monkeypatch.setattr(synthesis, 'preferred_corpus', lambda question, result: result)
     result = synthesis.plan(question, '')
     assert seen == [question.model_dump()]
     assert result.semantic_query == 'OpenAI controversies'
@@ -219,6 +220,7 @@ def test_reconsider_rejection_with_original_topic(monkeypatch, query, topic, int
 
     monkeypatch.setattr(synthesis, 'authorize', lambda token: None)
     monkeypatch.setattr(synthesis, 'complete', complete)
+    monkeypatch.setattr(synthesis, 'preferred_corpus', lambda question, result: result)
     plan = synthesis.plan(Question(query=query, active_domain='news'), '')
     assert plan.intent == intent
     assert plan.semantic_query == (topic or 'out_of_scope')

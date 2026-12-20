@@ -106,7 +106,7 @@ def consume(token):
 async def proxy(item):
     def fallback(note, reason='worker_error'):
         report(reason, note)
-        return 'data: '+json.dumps(dict(event='fallback',reason=reason,note='Showing the retrieved evidence.'))+'\n\n'
+        return 'data: '+json.dumps(dict(event='fallback',reason=reason,note='AI Brief could not finish. Try the question again.'))+'\n\n'
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(45, connect=5, write=45)) as client:
             async with client.stream('POST',os.getenv('WORKER_URL','http://gpu-worker:8001')+'/synthesize',

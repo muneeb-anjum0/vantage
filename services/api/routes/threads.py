@@ -5,6 +5,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from services.api.db import get_pool
+from services.api.services.thread_display import clean_saved_message
 
 router = APIRouter(prefix='/api/threads', tags=['threads'])
 
@@ -86,10 +87,10 @@ def get_thread(thread_id: UUID, domain: str | None = Query(None, pattern='^(news
             raise HTTPException(404, 'Thread not found')
         if domain is not None and thread.get('domain', 'news') != domain:
             raise HTTPException(404, 'Thread not found')
-        thread['messages'] = conn.execute(
+        messages = conn.execute(
             'SELECT * FROM chat_messages WHERE thread_id=%s ORDER BY created_at,id',
             (thread_id,)).fetchall()
-        return thread
+        return {**thread, 'messages': [clean_saved_message(message) for message in messages]}
 
 
 @router.patch('/{thread_id}')

@@ -4,6 +4,8 @@ import time
 import threading
 from functools import lru_cache
 from collections import OrderedDict
+from langdetect import DetectorFactory, LangDetectException, detect_langs
+from services.api.services.inference import post_worker
 from services.shared.entities import clean_entities
 from services.api.services.narrative import format_article, summary_snippet
 
@@ -11,6 +13,17 @@ STATE = {'ready': True, 'error': None}
 SCORE_LOCK = threading.Lock()
 SCORE_CACHE = OrderedDict()
 SCORING_CONTEXT = threading.local()
+DetectorFactory.seed = 0
+
+
+def language(text):
+    if len(text) < 32:
+        return None
+    try:
+        matches = detect_langs(text)
+    except LangDetectException:
+        return None
+    return matches[0].lang if matches and matches[0].prob > .9 else None
 
 
 @lru_cache(maxsize=1)
@@ -38,10 +51,7 @@ def scores(text, pairs):
             SCORE_CACHE.move_to_end(key)
             SCORING_CONTEXT.backend = 'cache'
             return cached, True
-    response = worker_client().post(
-        os.getenv('WORKER_URL', 'http://gpu-worker:8001') + '/rerank',
-        headers={'x-worker-token': os.getenv('SYNTHESIS_TOKEN', '')},
-        json={'query': text, 'passages': [passage for _, passage in pairs]},
+    response = post_worker(worker_client().post, '/rerank', payload={'query': text, 'passages': [passage for _, passage in pairs]},
     )
     response.raise_for_status()
     result = response.json()
@@ -58,10 +68,7 @@ def scores(text, pairs):
 
 
 def review(text, rows):
-    response = worker_client().post(
-        os.getenv('WORKER_URL', 'http://gpu-worker:8001') + '/review',
-        headers={'x-worker-token': os.getenv('SYNTHESIS_TOKEN', '')},
-        json={'query': text, 'passages': [row['title'][:240] + ' ' + summary_snippet(row.get('body'), '', 160) for row in rows]},
+    response = post_worker(worker_client().post, '/review', payload={'query': text, 'passages': [row['title'][:240] + ' ' + summary_snippet(row.get('body'), '', 160) for row in rows]},
     )
     response.raise_for_status()
     selected = response.json()
@@ -72,6 +79,11 @@ def retrieve(query, encoder, text, sentiment=None, limit=10, domain="news"):
     start = time.perf_counter()
     rows = candidates(query, text, encoder(text), domain=domain)
     candidate_count=len(rows)
+    if domain == 'news':
+        preferred = language(text) if len(text.split()) >= 4 else None
+        preferred = preferred or 'en'
+        rows = [row for row in rows if language(row['title'] + ' ' + (row.get('body') or '')[:400])
+                in (None, preferred)]
     retrieved = time.perf_counter()
     if rows:
         pairs = tuple((row['id'], row['title']+' '+summary_snippet(row.get('body'),'')) for row in rows)
@@ -90,7 +102,8 @@ def retrieve(query, encoder, text, sentiment=None, limit=10, domain="news"):
     if pool and (len(rows) < 3 or domain == 'research'):
         # A title can be more informative than a truncated passage. Require a
         # separate neural relevance decision before accepting weak candidates.
-        shortlist = [row for row in pool if row['rerank_score'] >= score_floor - 8]
+        best = pool[0]['rerank_score']
+        shortlist = [row for row in pool if row['rerank_score'] >= max(score_floor - 8, best - 4)]
         if shortlist:
             rows = review(text, shortlist)
     eligible_count=len(rows)

@@ -238,11 +238,10 @@ async function verify(browser, width, domain) {
     assert.equal(await composer.evaluate(node => getComputedStyle(node).paddingTop), '3px');
     const brief = page.getByRole('button', {name: 'AI Brief', exact: true});
     await brief.hover();
-    await page.waitForTimeout(100);
-    assert.match(await brief.evaluate(node => getComputedStyle(node).transform), /-2, -2/);
+    await page.waitForFunction(node => /-2, -2/.test(getComputedStyle(node).transform), await brief.elementHandle());
     assert.match(await brief.evaluate(node => getComputedStyle(node).boxShadow), /5px 5px/);
     await page.mouse.down();
-    await page.waitForTimeout(100);
+    await page.waitForFunction(node => /2, 2/.test(getComputedStyle(node).transform), await brief.elementHandle());
     assert.match(await brief.evaluate(node => getComputedStyle(node).transform), /2, 2/);
     await page.mouse.up();
     const submit = async query => {

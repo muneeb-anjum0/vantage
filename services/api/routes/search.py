@@ -91,7 +91,8 @@ def search(
             articles, timings, augmentation = retrieve_corpus(planned.semantic_query, sentiment, domain)
         except (OSError, ValueError, httpx.HTTPError) as exc:
             log.warning('Search inference failed: %s', exc)
-            raise HTTPException(503, 'The local inference worker is not ready') from exc
+            raise HTTPException(503, {'code': 'retrieval_unavailable',
+                                      'message': 'The local search worker is busy or unavailable. Try again shortly.'}) from exc
         articles = unique_articles(articles)
         seen = set()
         first, others = [], []
@@ -116,7 +117,8 @@ def search(
         'articles': articles,
         'briefing': {**instant_brief(articles), **({'message': message} if message else {})},
         'mode_requested': mode,
-        'mode_used': 'instant',
+        'mode_used': 'instant' if articles else 'no_evidence',
+        'abstained': not articles,
         'status_note': None,
         'timings': timings,
         'stream_url': None,
@@ -124,6 +126,9 @@ def search(
     if mode in ('summary', 'synthesis', 'ai_brief') and articles:
         prompt = f'{q}\nResolved search topic: {planned.semantic_query}'
         stream, note = admission(prompt, articles)
+        if not stream:
+            response['summary_error'] = {'code': 'summary_unavailable',
+                                         'message': 'AI Brief is unavailable. Try again shortly.'}
         response.update(stream_url=stream, status_note=note, mode_used=('ai_brief' if mode == 'ai_brief' else 'summary') if stream else 'instant')
     timings.update(planner=backend, planning_ms=elapsed)
     explicit_switch = domain != planned.preferred_domain

@@ -370,3 +370,131 @@ def format_dossier(text, rows, support=None):
             answer['sections'].append({'heading': title, 'body': paragraph['prose'],
                                        'citations': paragraph['citations']})
     return answer
+
+def format_fact_dossier(text, rows, support=None, answers=None, allow_gap=False):
+    from services.shared.brief_text import SLOP, display_text
+    from services.worker.pipeline.prompting import FactDossier
+
+    from services.worker.pipeline.prompting import BriefFact
+
+    draft = FactDossier.model_validate_json(text)
+    lead_ids = re.findall(r'\[(S[1-9]\d*)\]', draft.lead)
+    lead_text = re.sub(r'(?:\s*\[S[1-9]\d*\])+\s*$', '', draft.lead)
+    seen = []
+    headings = set()
+
+    def checked(part, *, lead=False):
+        body = re.sub(r'(?:\s+#[A-Za-z]\w*)+$', '', display_text(part.body))
+        body = re.sub(r'[,;:.]+\.$', '.', body)
+        body = re.sub(r',\s+(?:according to|as found in|as shown in|as detailed in) .+$', '', body, flags=re.I)
+        if not body or SLOP.search(body):
+            return None
+        if re.search(r"(?:['’]|\b(?:a|an|the|to|of|with|and|or|by))[.!?]?$", body, re.I):
+            return None
+        if not body.endswith(('.', '!', '?')):
+            body += '.'
+        if lead:
+            for boundary in re.finditer(r'[.!?]\s+(?=[A-Z])', body):
+                sentence = body[:boundary.start() + 1]
+                if not re.search(r'\b(?:[A-Z]\.){2,}$', sentence):
+                    body = sentence
+                    break
+            if len(body.split()) > 28:
+                raise ValueError('Invalid executive lead length')
+        words = tokens(body)
+        figures = set(re.findall(r'\b\d+(?:[.,]\d+)?\b', body))
+        if any(figures == previous_figures and len(words & previous) >= .8 * min(len(words), len(previous))
+               for previous, previous_figures in seen if words and previous):
+            return None
+        markers = []
+        for citation in part.citations:
+            if not re.fullmatch(r'S[1-9]\d*', citation) or int(citation[1:]) > len(rows):
+                raise UnknownCitation('Unavailable source')
+            markers.append(f'[{citation}]')
+        passage = body + ' ' + ' '.join(dict.fromkeys(markers))
+        passage = support(passage, rows) if support else grounded_prose(passage, rows)
+        if not passage:
+            return None
+        answer = resolve_passage(passage, rows, link_names=False)
+        if not answer or not answer['citations']:
+            return None
+        if not distinct_prose(answer, set()):
+            return None
+        answer['prose'] = display_text(answer['prose'])
+        if lead:
+            answer['prose'] = answer['prose'].rstrip(' -,:;')
+            if not answer['prose'].endswith(('.', '!', '?')):
+                answer['prose'] += '.'
+        seen.append((words, figures))
+        return answer
+
+    gap = 'The retrieved evidence does not answer this question.'
+    if lead_text == gap and not lead_ids and not draft.sections and allow_gap:
+        return {'lead': {'prose': gap, 'citations': []}, 'sections': [], 'sources': [],
+                'consensus': consensus_evidence([]), 'visuals': [], 'abstained': True}
+    if not lead_ids:
+        lead_ids = list(dict.fromkeys(citation for section in draft.sections for citation in section.citations))
+    try:
+        lead = checked(BriefFact(body=lead_text, citations=lead_ids), lead=True) if lead_ids else None
+    except ValueError:
+        if not allow_gap:
+            raise
+        lead = None
+    if lead and answers and not answers(lead['prose']):
+        if not allow_gap:
+            raise ValueError('Executive lead does not answer the question')
+        lead = None
+        seen.clear()
+    if not lead and not allow_gap:
+        raise ValueError('Missing grounded executive lead')
+    sections = []
+    single_facts = []
+    for section in draft.sections:
+        heading = display_text(section.heading).lstrip('#').strip()
+        if (not heading or heading.casefold() in {'overview', 'in-depth', 'study findings', 'general summary', 'reported context'}
+                or SLOP.search(heading)):
+            continue
+        if len(heading.split()) == 1:
+            heading += ' Details'
+        heading = ' '.join(heading.split()[:5])
+        if heading.casefold() in headings:
+            continue
+        facts = []
+        for bullet in section.bullets:
+            ids = re.findall(r'\[(S[1-9]\d*)\]', bullet) or section.citations
+            if item := checked(BriefFact(body=bullet, citations=list(dict.fromkeys(ids)))):
+                facts.append(item)
+        if len(facts) < 2:
+            if facts:
+                single_facts.append((heading, facts[0]))
+            continue
+        headings.add(heading.casefold())
+        sections.append({
+            'heading': heading,
+            'bullets': [fact['prose'] for fact in facts],
+            'bullet_citations': [fact['citations'] for fact in facts],
+        })
+    if not sections and single_facts:
+        title = (single_facts[0][0] if len(single_facts) == 1 else
+                 ' / '.join(' '.join(heading.split()[:2]) for heading, _ in single_facts[:2]))
+        sections.append({
+            'heading': title,
+            'bullets': [fact['prose'] for _, fact in single_facts],
+            'bullet_citations': [fact['citations'] for _, fact in single_facts],
+        })
+    if not sections:
+        raise ValueError('Insufficient distinct grounded facts')
+    if not lead and answers:
+        for section in sections:
+            for index, bullet in enumerate(section['bullets']):
+                if len(bullet.split()) <= 28 and answers(bullet):
+                    lead = {'prose': section['bullets'].pop(index),
+                            'citations': section['bullet_citations'].pop(index)}
+                    break
+            if lead:
+                break
+        sections = [section for section in sections if section['bullets']]
+    if not lead or not sections:
+        raise ValueError('Missing grounded executive lead or new supporting facts')
+    return {'lead': lead, 'sections': sections, 'sources': sources(rows),
+            'consensus': consensus_evidence(rows), 'visuals': []}

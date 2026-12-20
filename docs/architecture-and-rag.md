@@ -54,9 +54,10 @@ reranker computations in process.
 Instant Brief organizes retrieved passages deterministically. AI Summary adds
 local Qwen generation. The model receives the original question alongside the
 resolved search topic and writes an executive lead with question-specific
-sections. The worker checks those passages and binds citations to retrieved
-URLs before streaming them. Saved briefings using the older format still open
-in History. An abstract often omits study design details or participant demographics.
+sections of cited facts. The worker checks that the lead answers the question
+and drops repeated or unsupported facts before streaming. Citations resolve
+to retrieved URLs. Saved briefings using the older format still open
+in History. The API cleans display text on read without rewriting stored turns. An abstract often omits study design details or participant demographics.
 Generated claims still need checking against the papers or reporting.
 
 BGE, FinBERT, BERT NER, and BGE reranking use FP16 on CUDA. The worker loads
