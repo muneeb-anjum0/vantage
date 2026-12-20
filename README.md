@@ -1,4 +1,4 @@
-<!-- DEMO_VIDEO_URL -->
+https://github.com/user-attachments/assets/ba48b532-29f6-4925-8d14-da71f64e4324
 # Vantage
 
 Vantage is a self-hosted news and research dashboard that searches local
