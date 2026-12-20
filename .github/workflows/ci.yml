@@ -25,14 +25,16 @@ jobs:
         run: |
           python -m pip install -r services/api/requirements.txt -r tests/requirements.txt ruff==0.11.13
           npm ci --prefix frontend
-      - name: Lint, build JSX, test, and validate Compose offline
+      - name: Lint, build JSX, and test offline
         run: |
           sudo unshare --net -- setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups env "PATH=$PATH" bash -e <<'CHECKS'
           python -m ruff check --no-cache --select E9 services scripts tests
           python -m compileall -q services scripts tests
           npm run --prefix frontend build
           python -m pytest -q -p no:cacheprovider
+          CHECKS
+      - name: Validate Compose configuration
+        run: |
           cp .env.example .env
           docker compose config --quiet
           docker compose -f docker-compose.yml -f docker-compose.gpu.yml config --quiet
-          CHECKS
