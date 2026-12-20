@@ -1,0 +1,38 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    env:
+      RUN_LIVE_RERANK_BENCHMARK: '0'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: |
+          python -m pip install -r services/api/requirements.txt -r tests/requirements.txt ruff==0.11.13
+          npm ci --prefix frontend
+      - name: Lint, build JSX, test, and validate Compose offline
+        run: |
+          sudo unshare --net -- setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups env "PATH=$PATH" bash -e <<'CHECKS'
+          python -m ruff check --no-cache --select E9 services scripts tests
+          python -m compileall -q services scripts tests
+          npm run --prefix frontend build
+          python -m pytest -q -p no:cacheprovider
+          cp .env.example .env
+          docker compose config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.gpu.yml config --quiet
+          CHECKS
