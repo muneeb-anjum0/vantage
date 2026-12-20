@@ -37,7 +37,6 @@ it separately from CI after the stack is healthy:
 python scripts/eval_extreme_queries.py --base http://127.0.0.1:8000 --output /tmp/vantage-extreme.json
 ```
 
-No reference latency or throughput sample is checked into the repository.
 On the GPU host, this command prints uncached rerank timings, snapshots GPU
 memory, and reports the worker's last recorded enrichment throughput from
 `/health`. The snapshot is a point-in-time reading. The throughput field
@@ -46,3 +45,12 @@ measures enrichment rather than response streaming.
 ```sh
 RUN_LIVE_RERANK_BENCHMARK=1 LIVE_API_URL=http://127.0.0.1:8000 python -m pytest -qs tests/test_reranker_latency.py; nvidia-smi --query-gpu=name,memory.used,memory.total --format=csv; curl -fsS http://127.0.0.1:8000/health
 ```
+
+### 2026-12-20 live readings
+
+- The reranker benchmark ended with `httpx.ReadTimeout: timed out` and
+  `1 failed in 51.22s`. It printed no rerank timing sample.
+- `nvidia-smi` reported `NVIDIA GeForce GTX 1060 with Max-Q Design, 4643 MiB, 6144 MiB`.
+- `/health` reported `docs_per_sec: 4.000699368480481`,
+  `batch_latency_ms: 35.00916399934795`, and `batch_size: 1.0` for enrichment.
+  The queue reported `pending: 0`, `processing: 0`, `done: 18005`, and `failed: 0`.
