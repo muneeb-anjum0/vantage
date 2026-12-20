@@ -37,7 +37,7 @@ body {
   background-size: 20px 20px;
 }
 .quiet, .segmented, .segmented button, .mode-thumb, .corpus-thumb, .suggestion-card, .source-pill,
-.mode-pill, .telemetry-panel, .perspective-menu, .vault-row, #vault-search, .dialog,
+.mode-pill, .telemetry-panel, .perspective-menu, .dialog,
 dialog, .composer, #send, .sync-note, .perspective-menu button {
   border-radius: 0;
 }
@@ -68,7 +68,7 @@ dialog, .composer, #send, .sync-note, .perspective-menu button {
   gap: clamp(2px, .7vw, 10px);
   flex-wrap: nowrap;
 }
-.wordmark, .hero h1, .briefing-heading, .dossier-kicker, .vault h2 { font-family: var(--display); }
+.wordmark, .hero h1, .briefing-heading, .dossier-kicker { font-family: var(--display); }
 .wordmark { color: var(--accent-dark); font-size: clamp(10px, 1.8vw, 22px); }
 .topbar button, .topbar summary { text-transform: uppercase; }
 .topbar .corpus-thumb { left: 1px; width: calc(50% - 1px); height: calc(100% - 2px); }
@@ -156,12 +156,11 @@ dialog, .composer, #send, .sync-note, .perspective-menu button {
 .dossier .terminal-status { color: var(--accent-dark); background: var(--surface); border: 1px solid var(--line); padding: 10px; }
 .terminal-status > span { animation: block-cursor 900ms steps(2, jump-none) infinite; }
 @keyframes block-cursor { 50% { opacity: 0; } }
-.dialog, .vault, .telemetry-panel, .perspective-menu {
+.dialog, .telemetry-panel, .perspective-menu {
   border-radius: 0;
   background: var(--surface);
   box-shadow: 4px 4px 0 var(--accent-shadow);
 }
-.vault-row:hover, .vault-row:focus-within, .vault-row[data-active=true] { box-shadow: 2px 2px 0 var(--accent-shadow); }
 @media (max-width: 768px) {
   .dossier-grid { grid-template-columns: minmax(0, 1fr); }
 }
@@ -174,14 +173,6 @@ dialog, .composer, #send, .sync-note, .perspective-menu button {
 @media (prefers-reduced-motion: reduce) {
   .terminal-status > span { animation: none; }
 }
-#thread-vault {
-  border: 1px solid var(--ink);
-  border-radius: 0;
-  background: var(--surface);
-  box-shadow: 6px 6px 0 var(--accent-shadow);
-}
-#history-title { font-family: var(--display); }
-#thread-vault .modal-heading { border-bottom: 1px solid var(--accent); padding-bottom: 8px; }
 @media (max-width: 730px) {
   .header-left, .header-actions { flex: 0 0 auto; justify-content: flex-start; }
 }
@@ -193,10 +184,10 @@ dialog, .composer, #send, .sync-note, .perspective-menu button {
   .header-left, .header-actions { gap: 2px; }
 }
 .status-cursor { animation: block-cursor 900ms steps(2, jump-none) infinite; }
-.feed-pill, .perspectives > summary, .depth-visual, .vault-row input, .trend-segments, .trend-bars span {
+.feed-pill, .perspectives > summary, .depth-visual, .trend-segments, .trend-bars span {
   border-radius: 0;
 }
-.feed-directory h2, .vault-list h3, .modal-heading h2 { font-family: var(--display); }
+.feed-directory h2, .modal-heading h2 { font-family: var(--display); }
 .feed-pill small, .telemetry-panel dd, kbd { font-family: var(--ui); }
 .masthead { position: sticky; top: 0; z-index: 5; background: var(--canvas); }
 .masthead .topbar { position: relative; }
@@ -302,9 +293,8 @@ dialog, .composer, #send, .sync-note, .perspective-menu button {
 .deck-error button { margin-block: 12px 4px; }
 .deck-error p { color: var(--ink); }
 .dossier .block-meter { color: var(--surface); }
-.mode-pill, .vault-mode, .segmented button[aria-pressed=true], .telemetry-panel dd,
+.mode-pill, .segmented button[aria-pressed=true], .telemetry-panel dd,
 .suggestion-carousel .reshuffle, .sync-note, .modal-heading h2 { color: var(--accent-dark); }
-#vault-search { background: var(--surface); }
 :where(button, summary, .source-ticket, .dossier-timeline a):focus-visible {
   outline: 2px solid var(--accent-dark);
   outline-offset: 3px;

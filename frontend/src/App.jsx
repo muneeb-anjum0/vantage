@@ -3,7 +3,6 @@ import Header from './components/Header.jsx';
 import HeroEmptyState, { FeedMarquee, SuggestedCarousel } from './components/HeroEmptyState.jsx';
 import ChatDock from './components/ChatDock.jsx';
 import ResponseCard from './components/ResponseCard.jsx';
-import ThreadVaultModal from './components/ThreadVaultModal.jsx';
 import TrendsModal from './components/TrendsModal.jsx';
 import { documentLabel, preference, remember, request, summary, turnId } from './api.js';
 
@@ -133,6 +132,7 @@ export default function App() {
   }
 
   function newChat() {
+    setHistory(false);
     active.current?.abort();
     active.current = null;
     setBusy(false);
@@ -154,7 +154,6 @@ export default function App() {
       setMessages(data.messages);
       if (!expectedDomain) setDomain(target);
       useThread(id, target);
-      setHistory(false);
     } catch (error) {
       if (!controller.signal.aborted) {
         useThread(null, expectedDomain || domain);
@@ -177,6 +176,7 @@ export default function App() {
 
   function switchDomain(target, fresh = false) {
     if (target === domain) return;
+    setHistory(false);
     active.current?.abort();
     active.current = null;
     setBusy(false);
@@ -328,7 +328,16 @@ export default function App() {
   const command = <ChatDock onSend={send} {...{ busy, mode, setMode, sentiment, setSentiment, domain }} />;
   return <>
     <div className="masthead" ref={masthead}>
-    <Header {...{ domain, setDomain: switchDomain, status, sync, refresh, newChat }} openHistory={() => setHistory(true)} openTrends={() => setTrends(true)} />
+      <Header {...{ domain, setDomain: switchDomain, status, sync, refresh, newChat }}
+        history={{
+          open: history,
+          close: () => setHistory(false),
+          toggle: () => { setTrends(false); setHistory(value => !value); },
+          active: thread,
+          onSelect: id => { setHistory(false); loadThread(id, domain); },
+          onDelete: id => { if (id === thread) newChat(); },
+        }}
+        openTrends={() => { setHistory(false); setTrends(true); }} />
       {!landing && <div className="command-row">{command}</div>}
     </div>
     <main className={landing ? 'landing' : 'chat'}>
@@ -350,8 +359,6 @@ export default function App() {
         <FeedMarquee feeds={visibleFeeds} />
       </>}
     </main>
-    <ThreadVaultModal open={history} close={() => setHistory(false)} active={thread} domain={domain} onSelect={id => loadThread(id, domain)}
-      onDelete={id => { if (id === thread) newChat(); }} />
     <TrendsModal open={trends} close={() => setTrends(false)} feeds={visibleFeeds} domain={domain} />
   </>;
 }

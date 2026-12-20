@@ -125,19 +125,7 @@ dialog::backdrop { background: rgba(15, 23, 42, .35); }
 .modal-body { padding: 16px; }
 .modal-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: -16px -16px 14px; padding: 14px 16px; border-bottom: 1px solid var(--accent-border); background: var(--accent-soft); }
 .modal-heading h2 { font: 650 20px Manrope, sans-serif; margin: 0; color: var(--accent); }
-#vault-search, .vault-row input { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 9px; background: #ffffffc7; }
-.vault-filters, .source-grid { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0; }
-.vault-list { max-height: 47dvh; overflow-y: auto; }
-.vault-list h3 { color: var(--muted); font: 10px 'IBM Plex Mono', monospace; text-transform: uppercase; }
-.vault-row { display: flex; align-items: center; gap: 5px; min-height: 46px; padding: 4px 7px; margin-bottom: 3px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
-.vault-row:hover, .vault-row:focus-within, .vault-row[data-active=true] { background: var(--accent-soft); border-color: var(--accent-border); }
-.vault-open { display: grid; flex: 1; min-width: 0; text-align: left; background: none; border: 0; }
-.vault-open strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
-.vault-open small { font-size: 10px; color: var(--muted); }
-.vault-actions { display: flex; gap: 3px; opacity: 0; }
-.vault-row:is(:hover, :focus-within) .vault-actions { opacity: 1; }
-.vault-actions .quiet { font-size: 10px; padding: 3px 6px; min-height: 27px; }
-.vault-row form { flex: 1; min-width: 0; display: flex; gap: 4px; }
+.source-grid { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0; }
 .modal-body > p { font-size: 12px; color: var(--muted); margin-bottom: 0; }
 .trends-modal { width: min(780px, calc(100vw - 24px)); }
 .trend-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -148,7 +136,6 @@ dialog::backdrop { background: rgba(15, 23, 42, .35); }
 .trend-segments span { background: currentColor; }
 table { width: 100%; border-collapse: collapse; font-size: 12px; }
 td, th { text-align: left; padding: 5px; border-bottom: 1px solid var(--line); }
-@media (hover: none) { .vault-actions { opacity: 1; } }
 @media (max-width: 730px) {
   .topbar { padding: 8px 12px; gap: 8px; flex-wrap: wrap; }
   .header-left { flex: 1 1 100%; justify-content: space-between; }
@@ -163,13 +150,11 @@ td, th { text-align: left; padding: 5px; border-bottom: 1px solid var(--line); }
   .sync-count { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 8px; letter-spacing: -.04em; }
   .sync-pill .refresh { padding-inline: 7px; }
   .header-actions { gap: 5px; }
-  .history-trigger kbd { display: none; }
   .suggestion-card { max-width: 190px; }
   .mode-switch button { width: 84px; font-size: 11px; padding: 0 5px; }
   .mode-thumb { width: 84px; }
   .perspectives > summary { padding-inline: 6px; font-size: 10px; }
   .trend-charts { grid-template-columns: 1fr; }
-  .vault-actions { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
@@ -199,16 +184,7 @@ td, th { text-align: left; padding: 5px; border-bottom: 1px solid var(--line); }
 .question-placeholder { position: absolute; inset: 8px 10px auto; pointer-events: none; color: var(--muted); }
 
 
-#thread-vault { backdrop-filter: none; }
-#thread-vault::backdrop { backdrop-filter: none; }
-#thread-vault[open] { animation: history-in 180ms cubic-bezier(.22,1,.36,1) both; }
-@keyframes history-in {
-  from { opacity: 0; transform: translate3d(0,8px,0) scale(.985); }
-  to { opacity: 1; transform: translate3d(0,0,0) scale(1); }
-}
-.vault-row { border-color: color-mix(in srgb, var(--accent-border) 45%, var(--line)); }
-.vault-mode { color: var(--accent); font-weight: 750; }
-.topbar, .quiet, .vault-row, .telemetry-panel, .perspective-menu, .suggestion-card { transition-property: background-color, border-color, color, box-shadow, transform; transition-duration: 350ms; transition-timing-function: cubic-bezier(.22,1,.36,1); }
+.topbar, .quiet, .telemetry-panel, .perspective-menu, .suggestion-card { transition-property: background-color, border-color, color, box-shadow, transform; transition-duration: 350ms; transition-timing-function: cubic-bezier(.22,1,.36,1); }
 
 .suggestion-carousel { max-width: 100%; contain: inline-size; }
 .topbar .sync-pill { max-width: 100%; }

@@ -64,23 +64,27 @@ def test_built_border_uses_svg_dashes_without_canvas():
 
 def test_domain_scoped_history():
     app = (ROOT / 'frontend/src/App.jsx').read_text()
-    vault = (ROOT / 'frontend/src/components/ThreadVaultModal.jsx').read_text()
+    history = (ROOT / 'frontend/src/components/HistoryDropdown.jsx').read_text()
     migration = (ROOT / 'infra/sql/migrations/005_chat_thread_domains.sql').read_text()
     routes = (ROOT / 'services/api/routes/threads.py').read_text()
     assert 'vantage_active_thread_' in app
     assert 'payload: result, domain' in app
     assert 'domain={domain}' in app
-    assert "'/api/threads?domain=' + domain" in vault
+    assert "'/api/threads?domain=' + domain" in history
     assert "ADD COLUMN IF NOT EXISTS domain TEXT NOT NULL DEFAULT 'news'" in migration
     assert "t.domain=%s" in routes
     assert "Thread belongs to another domain" in routes
 
 
-def test_history_modal_is_opaque_and_suggestions_have_a_carousel():
+def test_history_dropdown_is_anchored_and_opaque_and_suggestions_have_a_carousel():
     css = (ROOT / 'frontend/src/theme.css').read_text()
     hero = (ROOT / 'frontend/src/components/HeroEmptyState.jsx').read_text()
-    assert 'background: #fff; box-shadow: 0 24px 75px' in css
-    assert '#thread-vault::backdrop { backdrop-filter: none; }' in css
+    history = (ROOT / 'frontend/src/components/HistoryDropdown.jsx').read_text()
+    styles = (ROOT / 'frontend/src/history.css').read_text()
+    assert 'aria-expanded={open}' in history and 'role="region"' in history
+    assert '<dialog' not in history and 'backdrop' not in styles
+    assert 'position: absolute' in styles and 'position: fixed' in styles
+    assert 'background: var(--surface)' in styles
     assert '.suggestion-track' in css and 'requestAnimationFrame(tick)' in hero
     assert 'speed += (target() - speed)' in hero
 

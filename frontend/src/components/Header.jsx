@@ -1,8 +1,8 @@
-import { documentLabel } from '../api.js';
+import { documentLabel, relativeTime } from '../api.js';
+import HistoryDropdown from './HistoryDropdown.jsx';
 import TelemetryPopover from './TelemetryPopover.jsx';
-import { relativeTime } from '../api.js';
 
-export default function Header({ domain, setDomain, status, sync, refresh, openHistory, newChat, openTrends }) {
+export default function Header({ domain, setDomain, status, sync, refresh, history, newChat, openTrends }) {
   const count = status?.[domain + '_count'];
   return <header className="topbar">
     <div className="header-left">
@@ -15,7 +15,7 @@ export default function Header({ domain, setDomain, status, sync, refresh, openH
     </div>
     <div className="header-actions">
       <button className="quiet" onClick={newChat}>+ New</button>
-      <button className="quiet history-trigger" onClick={openHistory} aria-haspopup="dialog">History</button>
+      <HistoryDropdown {...history} domain={domain} />
       <button className="quiet refresh" onClick={refresh} disabled={sync.running}
         title={count == null ? 'Refresh corpus' : count.toLocaleString() + ' ' + documentLabel(domain, count) + ' · ' + relativeTime(sync.stamp || status?.last_refreshed_at)}>
         {sync.running ? 'Syncing' : 'Refresh'}

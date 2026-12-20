@@ -35,7 +35,7 @@ an executive lead, and a grid of sections chosen for the question. Its tone
 or consensus meter describes the retrieved evidence. The source ledger
 links directly to the documents. Follow-up questions add dossiers to the
 same timeline, which links back to earlier turns.
-The History overlay opens with Ctrl+K or Cmd+K. It searches, pins, renames, deletes,
+The History dropdown opens below the header button. Ctrl+K or Cmd+K also toggles it. It searches, pins, renames, deletes,
 and restores conversations in PostgreSQL. Existing saved responses are displayed
 through a restricted set of elements and safe source URLs.
 

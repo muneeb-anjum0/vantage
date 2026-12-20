@@ -6,5 +6,6 @@ import '@fontsource-variable/pixelify-sans/wght.css';
 import '@fontsource-variable/jetbrains-mono/wght.css';
 import './theme.css';
 import './broadsheet.css';
+import './history.css';
 
 createRoot(document.getElementById('root')).render(<App />);

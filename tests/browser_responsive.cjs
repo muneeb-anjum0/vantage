@@ -56,8 +56,15 @@ async function verify(browser, width, domain) {
           } },
         ] } });
       }
-      return route.fulfill({ json: [{ id: 'legacy-fixture', title: 'Saved question', last_mode: 'summary',
-        domain, updated_at: new Date().toISOString() }] });
+      const rows = [{ id: 'legacy-fixture', title: 'Saved question', pinned: true },
+        { id: 'browser-only', title: 'Current dossier' },
+        ...Array.from({ length: 18 }, (_, i) => ({ id: 'saved-' + i,
+          title: i === 0 ? 'LongHeadline'.repeat(16) : 'Saved dossier ' + i }))];
+      const search = url.searchParams.get('q')?.toLowerCase() || '';
+      return route.fulfill({ json: url.searchParams.get('domain') === domain ? rows
+        .filter(row => row.title.toLowerCase().includes(search))
+        .map(row => ({ ...row, last_mode: 'summary', domain, message_count: 2,
+          updated_at: new Date().toISOString() })) : [] });
     });
     await page.goto(process.env.LIVE_API_URL || 'http://192.168.100.10:8000');
     await page.getByRole('heading', {name: 'Vantage', exact: true}).waitFor();
@@ -102,6 +109,51 @@ async function verify(browser, width, domain) {
       assert(result.width === result.scroll && !result.clipped.length, JSON.stringify(result));
     };
     await bounds();
+    const history = page.getByRole('button', { name: 'History', exact: true });
+    const panel = page.getByRole('region', { name: domain === 'news' ? 'News History' : 'Research History' });
+    const closed = () => page.waitForFunction(() => document.querySelector('.history-trigger').ariaExpanded === 'false'
+      && !document.querySelector('#history-dropdown'));
+    async function inspectHistory(view) {
+      await panel.getByRole('button', { name: /Saved question/ }).waitFor();
+      await panel.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)));
+      assert.equal(await history.getAttribute('aria-expanded'), 'true');
+      assert.equal(await history.getAttribute('aria-controls'), 'history-dropdown');
+      const button = await history.boundingBox();
+      const menu = await panel.boundingBox();
+      assert(Math.abs(menu.y - button.y - button.height - 8) < 1, JSON.stringify({ button, menu }));
+      if (width <= 640) {
+        assert(Math.abs(menu.x - 12) < 1 && Math.abs(menu.x + menu.width - width + 12) < 1);
+      } else {
+        assert(Math.abs(menu.x + menu.width - button.x - button.width) < 1);
+      }
+      assert.equal(await panel.evaluate(node => getComputedStyle(node).backgroundColor),
+        domain === 'news' ? 'rgb(251, 249, 245)' : 'rgb(248, 250, 252)');
+      assert(await panel.evaluate(node => {
+        const rect = node.getBoundingClientRect();
+        const target = document.elementFromPoint(rect.left + rect.width / 2, rect.top + 12);
+        node.scrollTop = 80;
+        const scrolled = node.scrollTop > 0;
+        node.scrollTop = 0;
+        return node.contains(target) && scrolled;
+      }), 'History must scroll and sit above the masthead');
+      await bounds();
+      await page.screenshot({ path: '/tmp/vantage-history-' + domain + '-' + width + '-' + view + '.png' });
+    }
+    await page.keyboard.press('Control+k');
+    await inspectHistory('landing');
+    await panel.getByRole('searchbox').fill('Saved question');
+    await page.waitForFunction(() => document.querySelectorAll('.history-row').length === 1);
+    await page.keyboard.press('Escape');
+    await closed();
+    assert(await history.evaluate(node => document.activeElement === node));
+    await history.click();
+    await panel.waitFor();
+    await page.mouse.click(5, 150);
+    await closed();
+    await history.click();
+    await panel.waitFor();
+    await history.click();
+    await closed();
     assert.equal(await page.locator('.feed-strip .feed-pill').count(), 4);
     assert.equal(await page.locator('.feed-strip .feed-pill').evaluateAll(nodes =>
       new Set(nodes.map(node => node.getBoundingClientRect().top)).size), 1);
@@ -250,15 +302,27 @@ async function verify(browser, width, domain) {
     assert.equal((await motion()).length, 0);
     assert.equal(await svg.isVisible(), false);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.getByRole('button', {name: 'History', exact: true}).click();
-    await page.getByRole('heading', {name: domain === 'news' ? 'News History' : 'Research History'}).waitFor();
-    assert.equal(await page.locator('#thread-vault').evaluate(node => getComputedStyle(node).backgroundColor), domain === 'news' ? 'rgb(251, 249, 245)' : 'rgb(248, 250, 252)');
-    await page.getByRole('button', {name: /Saved question/}).click();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForFunction(() => window.scrollY > 0);
+    await history.click();
+    await inspectHistory('dossier');
+    assert.equal(await panel.locator('.history-row[data-active=true] .history-open strong').innerText(), 'Current dossier');
+    await panel.getByRole('button', { name: /Saved question/ }).click();
+    await closed();
     await page.getByRole('heading', {name: 'Saved question', exact: true}).waitFor();
     const legacy = await page.locator('.dossier-grid').innerText();
     assert.match(legacy, /the council investigated\./);
     assert.doesNotMatch(legacy, /Source S1|\[S2\]|Points:/);
-    console.log(domain + ' ' + width + ': masthead, fonts, source strip, continuous SVG orbit and Retry passed');
+    await history.click();
+    await panel.waitFor();
+    const other = domain === 'news' ? 'Research' : 'News';
+    await page.getByRole('button', { name: other, exact: true }).click();
+    await closed();
+    await history.click();
+    await page.getByRole('region', { name: other + ' History' }).getByText('No saved dossiers yet').waitFor();
+    await page.getByRole('button', { name: '+ New', exact: true }).click();
+    await closed();
+    console.log(domain + ' ' + width + ': masthead, fonts, source strip, continuous SVG orbit, Retry and anchored History passed');
   } finally {
     await page.close();
   }
