@@ -25,6 +25,11 @@ Use Node 22 and run `npm ci` in `frontend/`. Start `npm run dev` for Vite hot re
 with API calls proxied to the local stack on port 8000. Run `npm run build` before
 using the local FastAPI server or running Python tests from a bind mount.
 The generated HTML entry is in the ignored build directory.
+The frontend uses JavaScript and JSX. It has no TypeScript project to typecheck.
+`frontend/package-lock.json` locks the Node dependency graph for `npm ci`.
+Python dependencies are listed in the service and test `requirements*.txt`
+files. These specifications pin package versions where declared and do not
+constitute a transitive lockfile.
 
 ```sh
 cd frontend

@@ -2,7 +2,7 @@
 
 [Project overview](../README.md) · [Setup](../SETUP.md) · [Operations](operations-and-api.md)
 
-Vantage runs on a headless Ubuntu node called `gpu-node`. Its i7-8750H,
+Vantage runs on a headless Ubuntu server. Its i7-8750H,
 16 GB of DDR4, and GTX 1060 with 6 GB of VRAM serve a Fedora workstation over
 LAN or Tailscale. Docker Compose keeps the five services on one host. FastAPI
 serves the React build and JSON endpoints on port 8000.
