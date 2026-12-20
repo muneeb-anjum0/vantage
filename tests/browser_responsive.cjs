@@ -78,7 +78,7 @@ async function verify(browser, width, domain) {
         .map(row => ({ ...row, last_mode: 'summary', domain, message_count: 2,
           updated_at: new Date().toISOString() })) : [] });
     });
-    await page.goto(process.env.LIVE_API_URL || 'http://192.168.100.10:8000');
+    await page.goto(process.env.LIVE_API_URL || 'http://127.0.0.1:8000');
     await page.getByRole('heading', {name: 'Vantage', exact: true}).waitFor();
     await page.locator('.feed-strip .feed-pill').first().waitFor();
     await page.waitForFunction(domain => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() === (domain === 'news' ? 'rgb(217, 72, 15)' : 'rgb(15, 118, 110)')

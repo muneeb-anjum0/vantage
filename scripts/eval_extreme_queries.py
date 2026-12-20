@@ -58,7 +58,7 @@ def merge_results(previous, updates):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--base', default='http://192.168.100.10:8000')
+    parser.add_argument('--base', default='http://127.0.0.1:8000')
     parser.add_argument('--output', default='/tmp/vantage-extreme.json')
     parser.add_argument('--retry-from', help='Recheck failures and affected conversations from a previous report')
     parser.add_argument('--include', action='append', default=[], help='Also repeat a previously passing question')

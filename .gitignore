@@ -3,6 +3,7 @@
 !.env.example
 __pycache__/
 .pytest_cache/
+.ruff_cache/
 .venv/
 
 frontend/node_modules/
@@ -10,3 +11,18 @@ services/api/static/dist/
 *.log
 *.jsonl
 eval-results/
+scraped-dumps/
+recordings/
+/models/
+pgdata/
+redisdata/
+api_models/
+*.safetensors
+*.gguf
+*.ckpt
+*.pt
+*.pth
+*.mp4
+*.mov
+*.webm
+*.mkv
